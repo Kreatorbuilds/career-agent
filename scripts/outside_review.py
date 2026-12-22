@@ -96,7 +96,9 @@ def _check(diff: str) -> None:
         raise ReviewRefused("There are no committed changes to review.")
     if len(diff) > MAX_CHARACTERS:
         raise ReviewRefused("The changes are too large for one review. Review a smaller range.")
-    if leaks := find_leaks(diff):
+    # Each line of a change list starts with +, -, or a space, which can hide a match.
+    content = "\n".join(line[1:] for line in diff.splitlines())
+    if leaks := find_leaks(content):
         found = ", ".join(f"{name} on line {line}" for line, name in leaks[:10])
         raise ReviewRefused(f"The changes may contain private data: {found}")
 

@@ -12,7 +12,7 @@ from pathlib import Path
 PATTERNS = {
     "canary": re.compile(r"CANARY-[A-Z0-9]{12}"),
     "email address": re.compile(
-        r"[\w.+-]+@(?!example\.com\b)(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}", re.ASCII
+        r"\w[\w.+-]*@(?!example\.com\b)(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}", re.ASCII
     ),
     "phone number": re.compile(
         r"(?<![\w.-])(?:\+?1[ .-])?(?:\(\d{3}\) ?|\d{3}[ .-])\d{3}[ .-]\d{4}(?![\w-])"

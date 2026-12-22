@@ -28,6 +28,17 @@ def test_changes_with_a_secret_are_never_saved_or_sent(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
+def test_code_decorators_are_not_mistaken_for_email_addresses(tmp_path):
+    run(tmp_path, diff=CLEAN + "+@pytest.mark.parametrize\n", send=False)
+
+
+@pytest.mark.parametrize("mark", ["+", "-", " "])
+@pytest.mark.parametrize("value", ["alex" + "@gmail.com", "555-555-" + "0100"])
+def test_personal_details_are_caught_in_added_removed_and_unchanged_lines(tmp_path, mark, value):
+    with pytest.raises(review.ReviewRefused):
+        run(tmp_path, diff=f"{CLEAN}{mark}{value}\n", send=False)
+
+
 def test_default_run_saves_the_bundle_without_sending(tmp_path):
     run(tmp_path, send=False, key=None)
     assert CLEAN in (tmp_path / "phase-0-bundle.md").read_text()
