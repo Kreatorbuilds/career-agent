@@ -35,7 +35,28 @@ bands. Internal roles appear in their own section with no limit.
 Each factor uses a 0 to 100 scale (assumption C5). Tune the weights against the owner's blind
 ratings of 20 real postings. Keep those ratings in the private data folder.
 
-**Not yet defined:** how the fit score is calculated. This is needed before Phase 2.
+## Fit score
+
+From the handoff. Score each requirement, multiply by its weight, and divide by the highest possible
+total.
+
+| Evidence | Score |
+|---|---|
+| Direct | 1.0 |
+| Transferable, with the connection named | 0.5 |
+| None | 0 |
+
+| Requirement type | Weight |
+|---|---|
+| Must | 2 |
+| Preferred | 1 |
+| Hard requirement | Pass or fail, not weighted |
+
+Synthetic example: one "must" with direct evidence (2 of 2), one "must" with transferable evidence
+(1 of 2), and one preferred with none (0 of 1) gives 3 of 5, or 60. That is Stretch.
+
+**Not yet defined:** how to score goal alignment, pay fit, and freshness. See gaps C2 to C5 in
+`decisions/0003-handoff-comparison.md`.
 
 ## Agent leadership strengths
 

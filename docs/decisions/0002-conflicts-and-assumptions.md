@@ -3,8 +3,8 @@
 Status: approved by the owner on 2026-12-22. The corrections in section B replace the matching text
 in section 6 of `0001-owner-decisions.md`.
 
-The original handoff, master kickoff prompt, and phase prompts were not available when this was
-written. This list covers conflicts that the decisions file names, conflicts with the owner's
+The handoff arrived later. `0003-handoff-comparison.md` covers it and answers most of section D here.
+The handoff was not available when this was written. This list covers conflicts that the decisions file names, conflicts with the owner's
 general Claude Code instructions, and conflicts inside the decisions file. If the earlier documents
 turn up, compare them with this list before the next phase starts.
 
