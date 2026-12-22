@@ -1,0 +1,45 @@
+# Example settings. Safe to publish: placeholders only.
+# Copy to the private data folder and put real values there, never in this repo.
+
+bands:
+  fit_min: 80               # 80 and up is Fit
+  stretch_min: 60           # 60 up to, but not including, 80 is Stretch
+  seniority_note_min: 96    # add a note to check seniority and pay
+  # Scores are compared unrounded.
+
+ranking:                    # starting values; tune against 20 blind-rated postings
+  fit:
+    goal_alignment: 0.30
+    fit_score: 0.50
+    pay_fit: 0.10
+    freshness: 0.10
+  stretch:
+    goal_alignment: 0.55
+    fit_score: 0.25
+    pay_fit: 0.10
+    freshness: 0.10
+
+weekly:
+  top_n_per_band: 3
+  pad_when_short: false
+  max_wildcards: 1               # optional role below 60 with very high goal alignment
+  max_external_applications: 5   # code refuses a sixth even if this is raised
+  internal_counts_toward_cap: false
+
+internal:
+  employers: []             # real values live only in the private data folder
+  allow_submission: false   # enforced in code, not only in config
+  draft_on_request: true
+
+model_usage:
+  max_scored_per_week: 25
+  allow_paid_overage: false
+
+agents:
+  resume_max: 5
+
+build_guard:
+  # For reference. scripts/guarded sets these locations, so keep the two in step.
+  data_locations:
+    - "/Volumes/CareerAgentData*"   # the * catches "CareerAgentData 1"
+    - "~/CareerAgentData"

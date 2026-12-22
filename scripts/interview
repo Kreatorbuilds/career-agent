@@ -1,0 +1,5 @@
+#!/bin/sh
+# Run this yourself in Terminal, not through Claude.
+# Options: --practice (nothing is saved), --check-in (monthly questions)
+cd "$(dirname "$0")/.." || exit 1
+exec python3 -m career_agent.interview_cli "$@"

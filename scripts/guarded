@@ -1,0 +1,8 @@
+#!/bin/sh
+# Run a build or test command only while the private data volume is ejected.
+# Example: scripts/guarded python3 -m unittest discover -s tests -t .
+cd "$(dirname "$0")/.." || exit 1
+exec python3 -m career_agent.build_guard \
+  --data-location '/Volumes/CareerAgentData*' \
+  --data-location '~/CareerAgentData' \
+  -- "$@"
