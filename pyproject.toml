@@ -1,0 +1,47 @@
+[project]
+name = "career-agent"
+version = "0.1.0"
+description = "A local-first personal career agent"
+readme = "README.md"
+license = "MIT"
+requires-python = "==3.12.*"
+dependencies = []
+
+[dependency-groups]
+dev = ["bandit", "mypy", "pip-audit", "pre-commit", "pytest", "pytest-cov", "ruff"]
+
+[build-system]
+requires = ["uv_build>=0.5.25"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "T20", "PTH"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
+"src/career_agent/interview/cli.py" = ["T20"]
+"src/career_agent/safety/build_guard.py" = ["T20"]
+"scripts/**" = ["T20"]
+
+[tool.mypy]
+strict = true
+files = ["src", "scripts"]
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
+patch = ["subprocess"]
+
+[tool.coverage.report]
+fail_under = 80
+
+[tool.bandit]
+skips = ["B404", "B603", "B607"]  # ruff S603 and S607 cover subprocess calls

@@ -23,6 +23,13 @@ and the company watchlist.
 | An internal role is not recognized | Proposed for the submission phase: stop submissions if the internal employer list is empty | A misspelled employer name could be missed |
 | The server is compromised | It holds no personal data and cannot reach the Mac | The watchlist would be exposed |
 | Personal data reaches the public repo | Synthetic data only, `.gitignore`, review before each push | Relies on review |
+| Claude or Gmail credentials are stolen | Kept off the server and out of the repo. Leak checks before each commit and on GitHub | Anyone using the unlocked Mac has the owner's access |
+| A dependency is malicious or vulnerable | Pinned versions and hashes, `pip-audit`, no third-party packages in the program yet | A new problem may not be known yet |
+| A GitHub Action is changed by an attacker | Actions pinned to exact commits, read-only permissions | Pins must be updated by hand or by Dependabot |
+| The OpenRouter key is exposed | Stored as a GitHub secret, used only by a workflow started by hand, $35 monthly limit | Anyone with write access could change that workflow |
+| Private data is sent to outside reviewers | Changes are scanned first, sending requires `--send`, and requests require zero data retention | The scan finds known patterns only. Account settings must also exclude safety retention |
+| Claude takes an external action the owner did not approve | Kill switch, audit log, and rules enforced in code | Not connected until external actions exist |
+| The audit log is altered | Each row includes a hash of the row before it | Removing the newest rows is not detected |
 | Career text is stored through phone sessions | Trusted devices, drafts by reference, no pay details | Transcripts are stored on Anthropic's servers |
 
 ## Sandbox settings

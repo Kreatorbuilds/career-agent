@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parents[2]
 
 
 class BuildGuardTests(unittest.TestCase):
@@ -25,8 +25,12 @@ class BuildGuardTests(unittest.TestCase):
         options = [part for item in locations for part in ("--data-location", str(item))]
         build = [sys.executable, "-c", f"open({str(self.marker)!r}, 'w').close()"]
         return subprocess.run(
-            [sys.executable, "-m", "career_agent.build_guard", *options, "--", *build],
-            cwd=REPO, capture_output=True, text=True, timeout=30, check=False,
+            [sys.executable, "-m", "career_agent.safety.build_guard", *options, "--", *build],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
         )
 
     def assert_refused(self, result, reason):
@@ -57,9 +61,22 @@ class BuildGuardTests(unittest.TestCase):
 
     def test_a_failing_build_command_reports_its_own_failure(self):
         result = subprocess.run(
-            [sys.executable, "-m", "career_agent.build_guard", "--data-location",
-             str(self.volume), "--", sys.executable, "-c", "raise SystemExit(7)"],
-            cwd=REPO, capture_output=True, text=True, timeout=30, check=False,
+            [
+                sys.executable,
+                "-m",
+                "career_agent.safety.build_guard",
+                "--data-location",
+                str(self.volume),
+                "--",
+                sys.executable,
+                "-c",
+                "raise SystemExit(7)",
+            ],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
         )
         self.assertEqual(result.returncode, 7, result.stderr)
 

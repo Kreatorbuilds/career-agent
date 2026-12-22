@@ -7,11 +7,25 @@ from pathlib import Path
 from tests.support import load
 
 FULL_AGENT = [
-    "employer", "Slow synthetic reviews", "Sorts synthetic requests", "Example platform",
-    "built, managed", "pilot", "2030-01",
-    "Cut review time to 4 hours", "measured", "10 hours", "Compared time logs", "log.csv",
-    "Accuracy first", "Unclear requests go to a person", "It mislabeled one request",
-    "Weekly planning", "Error rate, monthly", "generalize", "The internal system name",
+    "employer",
+    "Slow synthetic reviews",
+    "Sorts synthetic requests",
+    "Example platform",
+    "built, managed",
+    "pilot",
+    "2030-01",
+    "Cut review time to 4 hours",
+    "measured",
+    "10 hours",
+    "Compared time logs",
+    "log.csv",
+    "Accuracy first",
+    "Unclear requests go to a person",
+    "It mislabeled one request",
+    "Weekly planning",
+    "Error rate, monthly",
+    "generalize",
+    "The internal system name",
     "Request Sorting Agent",
 ]
 
@@ -33,13 +47,13 @@ class Session:
             raise EOFError from None
 
     def run(self, name="run_interview"):
-        getattr(load("interview"), name)(self.database, self.read, self.output.append)
+        getattr(load("interview.session"), name)(self.database, self.read, self.output.append)
         return self
 
 
 class InterviewTests(unittest.TestCase):
     def setUp(self):
-        self.database = load("database").Database(":memory:")
+        self.database = load("db.agents").Database(":memory:")
         self.addCleanup(self.database.close)
 
     def session(self, *answers):
@@ -50,7 +64,7 @@ class InterviewTests(unittest.TestCase):
 
     def test_all_thirteen_questions_match_the_document(self):
         document = " ".join(Path("docs/interview.md").read_text(encoding="utf-8").split())
-        questions = load("questions").QUESTIONS
+        questions = load("interview.questions").QUESTIONS
         self.assertEqual(sorted(questions), list(range(1, 14)))
         for number, text in questions.items():
             with self.subTest(number=number):
@@ -65,11 +79,13 @@ class InterviewTests(unittest.TestCase):
         self.assertEqual(agent["public_name"], "Request Sorting Agent")
         self.assertEqual(agent["confidentiality_notes"], "The internal system name")
         self.assertEqual(self.database.overall_answer(), "I judge the output")
-        self.assertEqual(load("evidence").supported_result(agent), "Cut review time to 4 hours")
+        self.assertEqual(
+            load("safety.evidence").supported_result(agent), "Cut review time to 4 hours"
+        )
 
     def test_questions_repeat_for_each_agent(self):
         session = self.session("One", "Two", "", *FULL_AGENT, *FULL_AGENT, "Judgment")
-        question_two = load("questions").QUESTIONS[2]
+        question_two = load("interview.questions").QUESTIONS[2]
         shown = "\n".join([*session.prompts, *map(str, session.output)])
         self.assertEqual(shown.count(question_two), 2)
         self.assertEqual(self.agent(1)["problem"], "Slow synthetic reviews")
@@ -101,7 +117,7 @@ class InterviewTests(unittest.TestCase):
     def test_no_result_skips_the_result_follow_ups(self):
         answers = [*FULL_AGENT[:7], "skip", *FULL_AGENT[12:]]
         self.session("One", "", *answers, "Judgment")
-        self.assertIsNone(load("evidence").supported_result(self.agent()))
+        self.assertIsNone(load("safety.evidence").supported_result(self.agent()))
         self.assertEqual(self.agent()["confidentiality"], "generalize")
         self.assertEqual(self.database.overall_answer(), "Judgment")
 
@@ -121,8 +137,9 @@ class InterviewTests(unittest.TestCase):
         self.check_in("Now live", "Two", "", "yes", "live", "2030-06", "no", "no", "stop")
 
         self.assertEqual(self.agent()["stage"], "live")
-        self.assertEqual(load("evidence").supported_result(self.agent()),
-                         "Cut review time to 4 hours")
+        self.assertEqual(
+            load("safety.evidence").supported_result(self.agent()), "Cut review time to 4 hours"
+        )
         self.assertEqual([a["name"] for a in self.database.agents()], ["One", "Two"])
         self.assertTrue(re.match(r"\d{4}-\d\d-\d\d$", self.database.check_ins()[0]["date"]))
 
@@ -130,7 +147,7 @@ class InterviewTests(unittest.TestCase):
         self.session("One", "", *FULL_AGENT, "Judgment")
         self.check_in("Better result", "", "no", "yes", "Cut review time to 2 hours", "stop")
 
-        evidence = load("evidence")
+        evidence = load("safety.evidence")
         self.assertIsNone(self.agent()["result_evidence"])
         with self.assertRaises(evidence.UnsupportedClaim):
             evidence.supported_result(self.agent())

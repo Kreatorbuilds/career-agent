@@ -7,7 +7,7 @@ from tests.support import load
 
 class BandEdgeTests(unittest.TestCase):
     def assert_band(self, score, expected_name, **kwargs):
-        bands = load("bands")
+        bands = load("match.bands")
         self.assertIs(bands.classify(score, **kwargs), bands.Band[expected_name])
 
     def test_59_9_is_hidden(self):
@@ -30,13 +30,13 @@ class BandEdgeTests(unittest.TestCase):
         self.assert_band(99, "EXCLUDED", hard_requirement_failed=True)
 
     def test_impossible_scores_are_rejected(self):
-        bands = load("bands")
+        bands = load("match.bands")
         for score in (-1, 100.1, float("nan")):
             with self.subTest(score=score), self.assertRaises(ValueError):
                 bands.classify(score)
 
     def test_seniority_note_starts_at_96(self):
-        bands = load("bands")
+        bands = load("match.bands")
         self.assertFalse(bands.needs_seniority_note(95.9))
         self.assertTrue(bands.needs_seniority_note(96))
 

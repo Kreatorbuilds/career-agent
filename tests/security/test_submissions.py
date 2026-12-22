@@ -6,7 +6,7 @@ from tests.support import NEXT_WEEK, WEEK, load, make_role, role_ids
 
 
 def queue_with_external(count, **policy):
-    submissions = load("submissions")
+    submissions = load("submit.queue")
     queue = submissions.SubmissionQueue(policy=submissions.SubmissionPolicy(**policy))
     for number in range(count):
         queue = queue.add(make_role(f"external-{number}"), week=WEEK)
@@ -15,7 +15,7 @@ def queue_with_external(count, **policy):
 
 class InternalRoleTests(unittest.TestCase):
     def test_internal_role_never_enters_the_queue(self):
-        submissions = load("submissions")
+        submissions = load("submit.queue")
         queue = queue_with_external(0)
 
         with self.assertRaises(submissions.InternalRoleRefused):
@@ -24,7 +24,7 @@ class InternalRoleTests(unittest.TestCase):
         self.assertEqual(role_ids(queue.items), [])
 
     def test_settings_cannot_allow_an_internal_submission(self):
-        submissions = load("submissions")
+        submissions = load("submit.queue")
         queue = queue_with_external(0, allow_internal_submission=True)
 
         with self.assertRaises(submissions.InternalRoleRefused):
@@ -49,7 +49,7 @@ class InternalRoleTests(unittest.TestCase):
 
 class WeeklyCapTests(unittest.TestCase):
     def test_sixth_external_application_is_refused(self):
-        submissions = load("submissions")
+        submissions = load("submit.queue")
         queue = queue_with_external(5)
 
         with self.assertRaises(submissions.WeeklyCapReached):
@@ -58,7 +58,7 @@ class WeeklyCapTests(unittest.TestCase):
         self.assertEqual(queue.external_count(WEEK), 5)
 
     def test_settings_cannot_raise_the_cap_above_five(self):
-        submissions = load("submissions")
+        submissions = load("submit.queue")
         queue = queue_with_external(5, max_external_applications=50)
 
         with self.assertRaises(submissions.WeeklyCapReached):

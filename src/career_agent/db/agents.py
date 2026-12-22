@@ -6,8 +6,9 @@ import sqlite3
 from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
+from typing import Any
 
-from career_agent.questions import AGENT_FIELDS
+from career_agent.interview.questions import AGENT_FIELDS
 
 OVERALL_KEY = "beyond_building"
 GENERALIZE_BY_DEFAULT = ("employer", "client")
@@ -16,8 +17,11 @@ _SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS agents (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    {", ".join(f"{field} {'INTEGER' if field == 'estimate_approved' else 'TEXT'}"
-               for field in AGENT_FIELDS)}
+    {
+    ", ".join(
+        f"{field} {'INTEGER' if field == 'estimate_approved' else 'TEXT'}" for field in AGENT_FIELDS
+    )
+}
 );
 CREATE TABLE IF NOT EXISTS progress (
     agent_id INTEGER NOT NULL REFERENCES agents(id),
@@ -35,11 +39,15 @@ CREATE TABLE IF NOT EXISTS check_ins (id INTEGER PRIMARY KEY, date TEXT NOT NULL
 """
 
 
+Record = dict[str, Any]
+
+
 class DuplicateAgent(Exception):
     """An agent with this name already exists."""
 
 
 def _require_known(fields: Iterable[str]) -> None:
+    """Only names on this fixed list may appear in SQL text."""
     unknown = set(fields) - set(AGENT_FIELDS)
     if unknown:
         raise ValueError(f"Unknown agent field: {', '.join(sorted(unknown))}")
@@ -59,7 +67,7 @@ class Database:
     def close(self) -> None:
         self._connection.close()
 
-    def _rows(self, query: str, values: tuple = ()) -> list[dict]:
+    def _rows(self, query: str, values: tuple[object, ...] = ()) -> list[Record]:
         return [dict(row) for row in self._connection.execute(query, values)]
 
     def add_agent(self, name: str) -> int:
@@ -71,12 +79,12 @@ class Database:
                 cursor = connection.execute("INSERT INTO agents (name) VALUES (?)", (clean_name,))
         except sqlite3.IntegrityError as error:
             raise DuplicateAgent(f"{clean_name} is already recorded.") from error
-        return cursor.lastrowid
+        return int(cursor.lastrowid or 0)
 
-    def agents(self) -> list[dict]:
+    def agents(self) -> list[Record]:
         return self._rows("SELECT * FROM agents ORDER BY id")
 
-    def agent(self, agent_id: int) -> dict:
+    def agent(self, agent_id: int) -> Record:
         rows = self._rows("SELECT * FROM agents WHERE id = ?", (agent_id,))
         if not rows:
             raise KeyError(f"No agent with ID {agent_id}")
@@ -90,7 +98,8 @@ class Database:
         """Save an answer. None records that the owner skipped the question."""
         _require_known((field,))
         with self._connection as connection:
-            connection.execute(f"UPDATE agents SET {field} = ? WHERE id = ?", (value, agent_id))
+            statement = f"UPDATE agents SET {field} = ? WHERE id = ?"  # noqa: S608  # nosec B608
+            connection.execute(statement, (value, agent_id))
             connection.execute(
                 "INSERT OR IGNORE INTO progress (agent_id, field) VALUES (?, ?)", (agent_id, field)
             )
@@ -103,7 +112,8 @@ class Database:
     def clear_answer(self, agent_id: int, field: str) -> None:
         _require_known((field,))
         with self._connection as connection:
-            connection.execute(f"UPDATE agents SET {field} = NULL WHERE id = ?", (agent_id,))
+            statement = f"UPDATE agents SET {field} = NULL WHERE id = ?"  # noqa: S608  # nosec B608
+            connection.execute(statement, (agent_id,))
             connection.execute(
                 "DELETE FROM progress WHERE agent_id = ? AND field = ?", (agent_id, field)
             )
@@ -118,13 +128,14 @@ class Database:
                 "INSERT INTO agent_history (agent_id, saved_on, record) VALUES (?, ?, ?)",
                 (agent_id, date.today().isoformat(), record),
             )
-            connection.execute(f"UPDATE agents SET {cleared} WHERE id = ?", (agent_id,))
+            statement = f"UPDATE agents SET {cleared} WHERE id = ?"  # noqa: S608  # nosec B608
+            connection.execute(statement, (agent_id,))
             connection.executemany(
                 "DELETE FROM progress WHERE agent_id = ? AND field = ?",
                 [(agent_id, field) for field in fields],
             )
 
-    def history(self, agent_id: int) -> list[dict]:
+    def history(self, agent_id: int) -> list[Record]:
         rows = self._rows(
             "SELECT record FROM agent_history WHERE agent_id = ? ORDER BY id", (agent_id,)
         )
@@ -147,5 +158,5 @@ class Database:
                 "INSERT INTO check_ins (date, note) VALUES (?, ?)", (date.today().isoformat(), note)
             )
 
-    def check_ins(self) -> list[dict]:
+    def check_ins(self) -> list[Record]:
         return self._rows("SELECT date, note FROM check_ins ORDER BY id")

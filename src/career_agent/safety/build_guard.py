@@ -15,7 +15,7 @@ COMMAND_NOT_STARTED = 127
 
 
 def location_exists(pattern: str) -> bool:
-    return bool(glob.glob(os.path.expanduser(pattern)))
+    return bool(glob.glob(os.path.expanduser(pattern)))  # noqa: PTH111, PTH207
 
 
 def refusal_reason(locations: Sequence[str]) -> str | None:
@@ -37,7 +37,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
         print(f"Build refused. {reason}", file=sys.stderr)
         return REFUSED
     try:
-        return subprocess.run(options.command, check=False).returncode
+        # The command comes from the person or script that started the guard.
+        return subprocess.run(options.command, check=False).returncode  # noqa: S603
     except OSError as error:
         print(f"Could not start the command: {error}", file=sys.stderr)
         return COMMAND_NOT_STARTED

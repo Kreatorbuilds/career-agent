@@ -1,0 +1,77 @@
+"""The outside review sends only clean code, and only when asked. No test uses the network."""
+
+import json
+
+import pytest
+
+from scripts import outside_review as review
+
+KEY = "made-up-value-123"
+CLEAN = "diff --git a/x.py b/x.py\n+print('hello')\n"
+
+
+def refuse_network(*_args):
+    raise AssertionError("a request was sent")
+
+
+def reply(text):
+    return {"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}
+
+
+def run(tmp_path, diff=CLEAN, send=True, key=KEY, post=refuse_network, phase=0):
+    return review.run_review(diff, phase=phase, folder=tmp_path, send=send, api_key=key, post=post)
+
+
+def test_changes_with_a_secret_are_never_saved_or_sent(tmp_path):
+    with pytest.raises(review.ReviewRefused, match="line 2"):
+        run(tmp_path, diff="ok\n+CANARY-" + "A1B2C3D4E5F6")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_default_run_saves_the_bundle_without_sending(tmp_path):
+    run(tmp_path, send=False, key=None)
+    assert CLEAN in (tmp_path / "phase-0-bundle.md").read_text()
+
+
+def test_missing_key_empty_or_oversized_changes_are_refused(tmp_path):
+    for options in ({"key": None}, {"diff": "  "}, {"diff": "x" * (review.MAX_CHARACTERS + 1)}):
+        with pytest.raises(review.ReviewRefused):
+            run(tmp_path, **options)
+
+
+@pytest.mark.parametrize(("phase", "expected"), [(0, 2), (2, 2), (3, 3), (4, 3)])
+def test_reviewers_match_the_phase_and_require_zero_retention(tmp_path, phase, expected):
+    requests = []
+
+    def post(body, api_key):
+        requests.append(body)
+        return reply("none found")
+
+    run(tmp_path, phase=phase, post=post)
+
+    assert len({body["model"] for body in requests}) == expected
+    for body in requests:
+        assert body["provider"] == {"zdr": True, "data_collection": "deny"}
+        assert KEY not in json.dumps(body)
+
+
+def test_fallback_replaces_a_failed_reviewer(tmp_path):
+    def post(body, api_key):
+        if body["model"] == review.REVIEWERS[0]:
+            raise OSError("unavailable")
+        return reply("none found")
+
+    saved = run(tmp_path, post=post)
+    assert any("deepseek" in path.name for path in saved)
+
+
+@pytest.mark.parametrize("answer", [{}, reply(""), {"choices": []}])
+def test_empty_reply_is_not_a_completed_review(tmp_path, answer):
+    with pytest.raises(review.ReviewRefused, match="did not complete"):
+        run(tmp_path, post=lambda *_: answer)
+
+
+def test_cut_off_reply_is_not_a_completed_review(tmp_path):
+    partial = {"choices": [{"message": {"content": "partial"}, "finish_reason": "length"}]}
+    with pytest.raises(review.ReviewRefused, match="did not complete"):
+        run(tmp_path, post=lambda *_: partial)

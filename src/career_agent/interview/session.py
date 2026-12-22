@@ -7,11 +7,16 @@ import json
 import re
 from collections.abc import Callable
 
-from career_agent.database import Database, DuplicateAgent
-from career_agent.evidence import result_problems
-from career_agent.questions import (
-    AGENT_STEPS, CHECK_IN_GROUPS, CHECK_IN_QUESTION, QUESTIONS, AnswerKind, Step,
+from career_agent.db.agents import Database, DuplicateAgent, Record
+from career_agent.interview.questions import (
+    AGENT_STEPS,
+    CHECK_IN_GROUPS,
+    CHECK_IN_QUESTION,
+    QUESTIONS,
+    AnswerKind,
+    Step,
 )
+from career_agent.safety.evidence import result_problems
 
 Read = Callable[[str], str]
 Write = Callable[[str], None]
@@ -123,7 +128,8 @@ def _collect_names(database: Database, read: Read, write: Write, prompt: str) ->
 def _report_gaps(database: Database, write: Write) -> None:
     for agent in database.agents():
         if agent["result_claim"] and (problems := result_problems(agent)):
-            write(f"{agent['name']}: this result cannot be used yet. To fix: {'; '.join(problems)}.")
+            fixes = "; ".join(problems)
+            write(f"{agent['name']}: this result cannot be used yet. To fix: {fixes}.")
 
 
 def _interview_all(database: Database, read: Read, write: Write) -> None:
@@ -162,7 +168,7 @@ def _ask_yes_or_no(read: Read, write: Write, prompt: str) -> bool:
             write(str(error))
 
 
-def _check_in_agent(database: Database, agent: dict, read: Read, write: Write) -> None:
+def _check_in_agent(database: Database, agent: Record, read: Read, write: Write) -> None:
     for prompt, fields in CHECK_IN_GROUPS:
         if _ask_yes_or_no(read, write, f"{agent['name']}: {prompt}"):
             database.reopen(agent["id"], fields)

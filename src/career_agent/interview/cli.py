@@ -6,9 +6,9 @@ import sqlite3
 import sys
 from collections.abc import Sequence
 
-from career_agent.database import Database
-from career_agent.interview import run_check_in, run_interview
-from career_agent.storage import VolumeNotMounted, private_database_path
+from career_agent.db.agents import Database
+from career_agent.interview.session import run_check_in, run_interview
+from career_agent.paths import UnsafeDataLocation, VolumeNotMounted, data_dir, private_database_path
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -18,9 +18,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
     options = parser.parse_args(arguments)
 
     try:
-        path = ":memory:" if options.practice else private_database_path()
+        path = ":memory:" if options.practice else private_database_path(data_dir())
         database = Database(path)
-    except (VolumeNotMounted, OSError, sqlite3.Error) as error:
+    except (UnsafeDataLocation, VolumeNotMounted, OSError, sqlite3.Error) as error:
         print(f"Could not open the private database. {error}", file=sys.stderr)
         return 1
     if options.practice:

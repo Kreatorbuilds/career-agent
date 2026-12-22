@@ -1,50 +1,62 @@
 # Phase plan
 
-Each phase ends with owner approval. Phases 0 to 2 come from the decisions file. Later phases are
-not planned because the original handoff was not available.
+Based on `handoff.md` and the decision files. Each phase ends with tests, an outside review, and
+owner approval. The owner approved this revision on 2026-12-22.
 
-## Phase 0: safety foundations
+## Phase 0: foundation
 
-Uses synthetic data only. No server, no accounts, no model calls, and no private data.
+| Step | Work | Status |
+|---|---|---|
+| 0.1 | New layout, Python 3.12, uv, and pinned tools | Done |
+| 0.2 | `make` commands, all run through the build guard | Done |
+| 0.3 | Synthetic persona, Alex Example | Done |
+| 0.4 | Leak checks and pre-commit hooks | Built. Needs `gitleaks` installed, then `make setup` |
+| 0.5 | `paths.py` refuses a data folder inside a repo | Done |
+| 0.6 | Kill switch and hash-chained audit log | Done |
+| 0.7 | GitHub Actions checks | Built. Not run until the GitHub repo exists |
+| 0.8 | Outside review script | Done. Nothing has been sent |
+| 0.9 | Project documents and threat model | Done |
+| 0.10 | Full checks, outside review, and owner approval | Waiting for owner setup |
 
-| Step | Work | Done when | Status |
-|---|---|---|---|
-| 0.1 | Owner reviews the conflicts, corrections, and assumptions | Each is approved or changed | Done |
-| 0.2 | Add the build settings to `.claude/settings.json` | The proofs in `threat-model.md` pass | Done |
-| 0.3 | Build the guard | Guard tests pass, and builds are refused while a synthetic volume is mounted | Done |
-| 0.4 | Build the band and shortlist rules | Band and shortlist tests pass | Done |
-| 0.5 | Build the submission rules | Internal role and weekly cap tests pass | Done |
-| 0.6 | Owner creates the encrypted volume, using `volume-setup.md` | It mounts at `/Volumes/CareerAgentData`, then is ejected | Waiting for owner |
-| 0.7 | Report results | Owner approves Phase 1 | Waiting for owner |
+The build guard, sandbox proof, and the band, shortlist, internal role, and weekly cap rules were
+built earlier.
 
-The submission rules only decide whether a role may be queued. Phase 0 cannot submit anything.
+### Threat model changes
+New risks: third-party packages, GitHub Actions secrets, and code sent to outside reviewers.
 
-In step 0.6 the owner sets the password and does not share it with Claude.
+### Owner setup
 
-## Phase 1: career record and interview
-
-| Work | Status |
+| Task | Needed for |
 |---|---|
-| Private database, including the `agents` table | Done |
-| Interview, asked one question at a time, with a monthly check-in | Done |
-| Evidence checks for agent results | Done |
-| Records for roles, achievements, reviews, and training | Waiting: the decisions file does not define them |
-| Owner completes the real interview | Waiting for the encrypted volume |
+| Install `gitleaks`, then run `make setup` | 0.4 |
+| Confirm FileVault is on | Before real data |
+| Create the public GitHub repo with secret scanning, push protection, Dependabot, and branch protection | 0.7 on GitHub |
+| Set up OpenRouter with zero data retention and a $35 monthly limit, then add the key as a GitHub secret | 0.10 |
 
-## Phase 2: collecting, matching, and resume
+## Phase 1: career database and interview
 
-- Buy and harden the server at the start of this phase.
-- Job collector, signed feed, filters, scoring, and briefs.
-- Weekly wildcard role, and a logged reason for each excluded role.
-- Agent matching and the "AI Agents Built and Managed" resume section.
+- Full data model with migrations. The `agents` table and evidence checks exist already.
+- Import of PDF and DOCX files with exact quotes, claim labels, confidential terms, and trainings.
+- The remaining six interview question groups, and the weekly and quarterly check-ins.
+
+## Phase 2: jobs, matching, and drafts
+
+Server, collector, fit scoring, briefs, drafts, claim checks, approval queue, and the digest draft.
+
+## Phase 3: Gmail tracking
+
+Labels and reminders only. Sending, replying, forwarding, deleting, and filters are blocked.
+
+## Phase 4: assisted submission
+
+A visible browser fills forms from an approved file. The owner handles attestations and accounts.
 
 ## Scheduled agent tests
 
-Write each test before its feature.
-
-| Test | Phase | Reason |
+| Test | Phase | Status |
 |---|---|---|
-| An agent result with no evidence is blocked | 1 | Done, in `tests/test_evidence.py` |
-| A pilot agent never appears as live | 2 | Needs the resume section |
-| An employer agent never exposes its internal name | 2 | Needs the resume section |
-| The resume section shows no more than 5 agents | 2 | Needs the resume section |
+| An agent result with no evidence is blocked | 1 | Done |
+| A pilot agent is never stored as live | 1 | Done for typed answers. Repeat for imported documents |
+| A pilot agent never appears as live on a resume | 2 | To do |
+| An employer agent never exposes its internal name | 2 | To do |
+| The resume section shows no more than 5 agents | 2 | To do |

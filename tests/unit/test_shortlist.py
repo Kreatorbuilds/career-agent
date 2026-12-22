@@ -6,7 +6,7 @@ from tests.support import load, make_role, role_ids
 
 
 def build(roles):
-    return load("shortlist").build_shortlist(roles)
+    return load("match.shortlist").build_shortlist(roles)
 
 
 class ShortlistTests(unittest.TestCase):

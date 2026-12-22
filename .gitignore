@@ -16,3 +16,12 @@ __pycache__/
 *.pyc
 .venv/
 .DS_Store
+
+# Local tools
+.uv-cache/
+.uv-python/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+outside-review/

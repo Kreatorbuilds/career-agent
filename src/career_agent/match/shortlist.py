@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from career_agent.bands import Band, classify
+from career_agent.match.bands import Band, classify
 from career_agent.models import Role
 
 TOP_N_PER_BAND = 3

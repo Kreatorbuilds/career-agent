@@ -1,8 +1,8 @@
 # Career interview: AI agents
 
 The `agents` table and this interview are built. Phase 2 builds the resume section and
-matching. General career questions from the original handoff are not included because that document
-was not available.
+matching. The other six question groups in `handoff.md` are part of
+Phase 1 and are not built yet.
 
 ## How to run it
 

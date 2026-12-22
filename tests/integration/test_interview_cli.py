@@ -4,7 +4,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parents[2]
 
 
 class InterviewProgramTests(unittest.TestCase):
@@ -12,7 +12,10 @@ class InterviewProgramTests(unittest.TestCase):
         result = subprocess.run(
             [REPO / "scripts" / "interview", "--practice"],
             input="Synthetic Agent\n\npersonal\nstop\n",
-            capture_output=True, text=True, timeout=30, check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PRACTICE MODE", result.stdout)

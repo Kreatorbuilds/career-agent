@@ -1,0 +1,18 @@
+repos:
+  - repo: local
+    hooks:
+      - id: lint
+        name: ruff and mypy
+        entry: make lint
+        language: system
+        pass_filenames: false
+      - id: bandit
+        name: bandit
+        entry: scripts/guarded uv run --locked bandit -q -c pyproject.toml -r src scripts
+        language: system
+        pass_filenames: false
+      - id: leakcheck
+        name: leak check and gitleaks
+        entry: make leakcheck
+        language: system
+        pass_filenames: false

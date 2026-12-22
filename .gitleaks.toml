@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "career-agent-canary"
+description = "Synthetic canary that must never be committed"
+regex = '''CANARY-[A-Z0-9]{12}'''
+keywords = ["canary-"]
+
+[allowlist]
+paths = ['''\.venv/''', '''\.uv-cache/''', '''\.uv-python/''']

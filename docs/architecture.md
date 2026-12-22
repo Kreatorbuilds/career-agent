@@ -7,7 +7,7 @@ The safety rules, the agents database, and the interview are built so far. See `
 | Place | Holds | Must never hold |
 |---|---|---|
 | Build repo (this folder, public) | Code, tests, synthetic data, example settings | Personal data, real employer names, watchlist, search keywords |
-| Operating context (Mac, separate folder) | Runs the system using the encrypted data volume | Build sessions |
+| Operating context (Mac, `workspace` folder on the encrypted volume) | Runs the system using the encrypted data volume | Build sessions |
 | Collector server (from Phase 2) | Job collector, private watchlist, signed feed | Personal data, Claude credentials, Gmail tokens |
 
 The build repo and the operating context use different folders so that each has its own Claude Code
@@ -34,12 +34,17 @@ These are small functions with no network or model calls. Settings cannot switch
 
 | Module | Rule |
 |---|---|
-| `career_agent/bands.py` | Assigns a band from the unrounded score |
-| `career_agent/shortlist.py` | Limits each band to 3, never pads, separates internal roles |
-| `career_agent/submissions.py` | Refuses internal roles and a sixth external application |
-| `career_agent/build_guard.py` | Refuses to run a command while the data volume is mounted |
-| `career_agent/evidence.py` | Blocks an agent result without evidence |
-| `career_agent/storage.py` | Refuses to save private data anywhere except a mounted volume |
+| `match/bands.py` | Assigns a band from the unrounded score |
+| `match/shortlist.py` | Limits each band to 3, never pads, separates internal roles |
+| `submit/queue.py` | Refuses internal roles and a sixth external application |
+| `safety/build_guard.py` | Refuses to run a command while the data volume is mounted |
+| `safety/evidence.py` | Blocks an agent result without evidence |
+| `safety/kill_switch.py` | Stops external actions unless the switch is clearly off |
+| `audit/log.py` | Records actions so that edits can be detected |
+| `paths.py` | Refuses private data in a plain folder or inside any Git repo |
+
+All modules are in `src/career_agent/`. The kill switch and audit log are ready but not connected to
+anything, because no external actions exist yet. Every action added in Phases 2 to 4 must use both.
 
 ## Model use
 
@@ -53,6 +58,8 @@ A posting is scored again only when the rubric or evidence changes. Every job sa
 resumes after a usage limit. Heavy runs are not scheduled during a build session.
 
 ## Private database
+
+The folder comes from `CAREER_DATA_DIR`. The default is `/Volumes/CareerAgentData`.
 
 A SQLite file, `career.db`, on the encrypted volume. The `agents` table fields are listed in
 `interview.md`. The owner runs the interview in Terminal, so answers do not pass through Claude.

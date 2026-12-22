@@ -1,0 +1,239 @@
+{
+  "notice": "Synthetic data. Every person, employer, and number is invented.",
+  "person": {
+    "name": "Alex Example",
+    "email": "alex@example.com",
+    "location": "Exampleville"
+  },
+  "roles": [
+    {
+      "id": "role-1",
+      "employer": "Example Mutual",
+      "title": "Risk Analyst",
+      "start": "2015-02",
+      "end": "2018-06",
+      "scope": "40 controls"
+    },
+    {
+      "id": "role-2",
+      "employer": "Sample Financial",
+      "title": "Risk Manager",
+      "start": "2018-07",
+      "end": "2022-03",
+      "scope": "Team of 4"
+    },
+    {
+      "id": "role-3",
+      "employer": "Placeholder Health",
+      "title": "Director, AI Governance",
+      "start": "2022-04",
+      "end": null,
+      "scope": "Team of 7"
+    }
+  ],
+  "achievements": [
+    {
+      "id": "ach-01",
+      "role_id": "role-1",
+      "statement": "Built a control testing calendar",
+      "metric": "40 controls",
+      "claim_label": "VERIFIED",
+      "evidence": "reports/calendar.txt"
+    },
+    {
+      "id": "ach-02",
+      "role_id": "role-1",
+      "statement": "Trained new analysts",
+      "metric": null,
+      "claim_label": "STATED",
+      "evidence": null
+    },
+    {
+      "id": "ach-03",
+      "role_id": "role-1",
+      "statement": "Cut late reviews",
+      "metric": "from 18 to 6 a quarter",
+      "claim_label": "VERIFIED",
+      "evidence": "reports/reviews.txt"
+    },
+    {
+      "id": "ach-04",
+      "role_id": "role-1",
+      "statement": "Wrote a plain-language policy guide",
+      "metric": null,
+      "claim_label": "VERIFIED",
+      "evidence": "guides/policy.txt"
+    },
+    {
+      "id": "ach-05",
+      "role_id": "role-2",
+      "statement": "Led a vendor risk refresh",
+      "metric": "120 vendors",
+      "claim_label": "VERIFIED",
+      "evidence": "reports/vendors.txt"
+    },
+    {
+      "id": "ach-06",
+      "role_id": "role-2",
+      "statement": "Introduced a monthly risk report",
+      "metric": null,
+      "claim_label": "VERIFIED",
+      "evidence": "reports/monthly.txt"
+    },
+    {
+      "id": "ach-07",
+      "role_id": "role-2",
+      "statement": "Reduced duplicate evidence requests",
+      "metric": "by 30 percent",
+      "claim_label": "VERIFIED",
+      "evidence": "reports/requests.txt"
+    },
+    {
+      "id": "ach-08",
+      "role_id": "role-2",
+      "statement": "Mentored two managers",
+      "metric": null,
+      "claim_label": "STATED",
+      "evidence": null
+    },
+    {
+      "id": "ach-09",
+      "role_id": "role-3",
+      "statement": "Set up an AI review committee",
+      "metric": null,
+      "claim_label": "VERIFIED",
+      "evidence": "minutes/committee.txt"
+    },
+    {
+      "id": "ach-10",
+      "role_id": "role-3",
+      "statement": "Documented AI use cases",
+      "metric": "25 use cases",
+      "claim_label": "VERIFIED",
+      "evidence": "reports/inventory.txt"
+    },
+    {
+      "id": "ach-11",
+      "role_id": "role-3",
+      "statement": "Presented AI risk results to leaders",
+      "metric": null,
+      "claim_label": "VERIFIED",
+      "evidence": "slides/leaders.txt"
+    },
+    {
+      "id": "ach-12",
+      "role_id": "role-3",
+      "statement": "Shortened intake",
+      "metric": "from 10 days to 4 days",
+      "claim_label": "VERIFIED",
+      "evidence": "reports/intake.txt"
+    }
+  ],
+  "certifications": [
+    {
+      "name": "Example Risk Certificate",
+      "issuer": "Example Institute",
+      "issued": "2017-05",
+      "link": "https://example.com/cert/1"
+    },
+    {
+      "name": "Sample AI Governance Certificate",
+      "issuer": "Sample Institute",
+      "issued": "2023-09",
+      "link": "https://example.com/cert/2"
+    }
+  ],
+  "trainings_delivered": [
+    {
+      "title": "Risk Basics in Plain Language",
+      "format": "YouTube series",
+      "episodes": 6,
+      "audience": "New analysts",
+      "link": "https://example.com/series",
+      "start": "2021-01",
+      "end": "2021-06"
+    }
+  ],
+  "agents": [
+    {
+      "name": "ZEBRA-INTAKE-7",
+      "public_name": "Request Intake Agent",
+      "context": "employer",
+      "problem": "Requests waited days for sorting",
+      "what_it_does": "Sorts requests and suggests an owner",
+      "owner_role": [
+        "built",
+        "managed"
+      ],
+      "stage": "live",
+      "stage_since": "2024-03",
+      "result_claim": "Cut sorting time from 10 hours to 4 hours a week",
+      "result_kind": "measured",
+      "result_baseline": "10 hours a week",
+      "result_method": "Compared four weeks of time logs",
+      "result_evidence": "reports/intake-time.txt",
+      "estimate_approved": null,
+      "confidentiality": "generalize",
+      "confidentiality_notes": "The internal system name",
+      "platform": "Example Model Platform",
+      "oversight_review": "A person checks every flagged item",
+      "oversight_escalation": "Unclear items go to a person",
+      "oversight_mistake": "It mislabeled one item, found in a weekly sample",
+      "business_use": "Used in weekly planning",
+      "success_reporting": "Error rate, reported monthly to leaders"
+    },
+    {
+      "name": "Policy Finder",
+      "public_name": "Policy Search Agent",
+      "context": "own business",
+      "problem": "Policies were hard to find",
+      "what_it_does": "Finds policy sections that answer a question",
+      "owner_role": [
+        "built"
+      ],
+      "stage": "pilot",
+      "stage_since": "2025-01",
+      "result_claim": null,
+      "result_kind": null,
+      "result_baseline": null,
+      "result_method": null,
+      "result_evidence": null,
+      "estimate_approved": null,
+      "confidentiality": "public",
+      "confidentiality_notes": null,
+      "platform": "Example Model Platform",
+      "oversight_review": "A person checks every flagged item",
+      "oversight_escalation": "Unclear items go to a person",
+      "oversight_mistake": "It mislabeled one item, found in a weekly sample",
+      "business_use": "Used in weekly planning",
+      "success_reporting": "Error rate, reported monthly to leaders"
+    },
+    {
+      "name": "Meeting Notes Helper",
+      "public_name": "Meeting Notes Agent",
+      "context": "personal",
+      "problem": "Notes took too long to write",
+      "what_it_does": "Drafts notes from a transcript",
+      "owner_role": [
+        "built",
+        "deployed"
+      ],
+      "stage": "retired",
+      "stage_since": "2023-11",
+      "result_claim": "Replaced manual note taking for one weekly meeting",
+      "result_kind": "change",
+      "result_baseline": null,
+      "result_method": null,
+      "result_evidence": "notes/sample.txt",
+      "estimate_approved": null,
+      "confidentiality": "public",
+      "confidentiality_notes": null,
+      "platform": "Example Model Platform",
+      "oversight_review": "A person checks every flagged item",
+      "oversight_escalation": "Unclear items go to a person",
+      "oversight_mistake": "It mislabeled one item, found in a weekly sample",
+      "business_use": "Used in weekly planning",
+      "success_reporting": "Error rate, reported monthly to leaders"
+    }
+  ]
+}

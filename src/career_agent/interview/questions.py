@@ -10,7 +10,7 @@ from enum import Enum
 
 QUESTIONS = {
     1: "Which AI agents have you built, deployed, or managed at work, for clients, or for your own "
-       "businesses? Include small ones and ones that were retired.",
+    "businesses? Include small ones and ones that were retired.",
     2: "What problem did it solve, and who felt that problem?",
     3: "What does the agent do, from the input it receives to the output it produces?",
     4: "What was your part? Built it, deployed it, manage it, led the team, or a mix?",
@@ -19,7 +19,7 @@ QUESTIONS = {
     7: "What was the situation before, and how do you know the number is right?",
     8: "How do you review its output, and what do you look for first?",
     9: "Describe a time it was wrong, or gave you several drafts. How did you know which was "
-       "correct?",
+    "correct?",
     10: "How did the output get used in the business? What decision or process did it change?",
     11: "How do you measure success, and how do you explain it to leaders?",
     12: "What can be said publicly, and what must be generalized or left out?",
@@ -65,32 +65,59 @@ class Step:
 
 
 AGENT_STEPS = (
-    Step("context", "Where did you use this agent?", AnswerKind.CHOICE,
-         ("employer", "client", "own business", "personal")),
+    Step(
+        "context",
+        "Where did you use this agent?",
+        AnswerKind.CHOICE,
+        ("employer", "client", "own business", "personal"),
+    ),
     Step("problem", QUESTIONS[2]),
     Step("what_it_does", QUESTIONS[3]),
     Step("platform", "Which tools and models does it use?"),
-    Step("owner_role", QUESTIONS[4], AnswerKind.SEVERAL,
-         ("built", "deployed", "managed", "led the team")),
+    Step(
+        "owner_role",
+        QUESTIONS[4],
+        AnswerKind.SEVERAL,
+        ("built", "deployed", "managed", "led the team"),
+    ),
     Step("stage", QUESTIONS[5], AnswerKind.CHOICE, ("prototype", "pilot", "live", "retired")),
-    Step("stage_since", "Since when? Enter a year or a year and month, such as 2025-03.",
-         AnswerKind.DATE),
+    Step(
+        "stage_since",
+        "Since when? Enter a year or a year and month, such as 2025-03.",
+        AnswerKind.DATE,
+    ),
     Step("result_claim", QUESTIONS[6] + " Give the one main result, or type skip if none yet."),
-    Step("result_kind", "Is that a measured number, an estimate, or a change with no number?",
-         AnswerKind.CHOICE, ("measured", "estimate", "change"), _has_result),
-    Step("result_baseline", QUESTIONS[7] + " First, what was the situation before?",
-         applies=_has_number),
+    Step(
+        "result_kind",
+        "Is that a measured number, an estimate, or a change with no number?",
+        AnswerKind.CHOICE,
+        ("measured", "estimate", "change"),
+        _has_result,
+    ),
+    Step(
+        "result_baseline",
+        QUESTIONS[7] + " First, what was the situation before?",
+        applies=_has_number,
+    ),
     Step("result_method", "How was the number measured or worked out?", applies=_has_number),
     Step("result_evidence", "What proves it? Give a file name or link.", applies=_has_result),
-    Step("estimate_approved", "Do you approve using this, labeled as an estimate?",
-         AnswerKind.YES_NO, applies=_is_estimate),
+    Step(
+        "estimate_approved",
+        "Do you approve using this, labeled as an estimate?",
+        AnswerKind.YES_NO,
+        applies=_is_estimate,
+    ),
     Step("oversight_review", QUESTIONS[8]),
     Step("oversight_escalation", "When does the work go to a person?"),
     Step("oversight_mistake", QUESTIONS[9]),
     Step("business_use", QUESTIONS[10]),
     Step("success_reporting", QUESTIONS[11]),
-    Step("confidentiality", QUESTIONS[12], AnswerKind.CHOICE,
-         ("public", "generalize", "confidential")),
+    Step(
+        "confidentiality",
+        QUESTIONS[12],
+        AnswerKind.CHOICE,
+        ("public", "generalize", "confidential"),
+    ),
     Step("confidentiality_notes", "What exactly must be generalized or left out?"),
     Step("public_name", "What name is safe to publish for this agent?"),
 )
@@ -100,8 +127,16 @@ AGENT_FIELDS = tuple(step.field for step in AGENT_STEPS)
 # Monthly check-in: a yes reopens only the fields listed beside the question.
 CHECK_IN_GROUPS = (
     ("Has the stage changed?", ("stage", "stage_since")),
-    ("Is there a new or corrected result?",
-     ("result_claim", "result_kind", "result_baseline", "result_method", "result_evidence",
-      "estimate_approved")),
+    (
+        "Is there a new or corrected result?",
+        (
+            "result_claim",
+            "result_kind",
+            "result_baseline",
+            "result_method",
+            "result_evidence",
+            "estimate_approved",
+        ),
+    ),
     ("Did you catch a notable mistake?", ("oversight_mistake",)),
 )

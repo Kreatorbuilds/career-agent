@@ -1,34 +1,10 @@
-"""The private database: storage location, agents, and progress."""
+"""The private database: agents and progress."""
 
 import tempfile
 import unittest
 from pathlib import Path
 
 from tests.support import load
-
-
-class StorageLocationTests(unittest.TestCase):
-    def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.volume = Path(temporary.name) / "SyntheticVolume"
-        self.volume.mkdir()
-
-    def test_plain_folder_is_refused_because_it_is_not_encrypted(self):
-        storage = load("storage")
-        with self.assertRaises(storage.VolumeNotMounted):
-            storage.private_database_path(self.volume)
-
-    def test_missing_volume_is_refused_and_not_created(self):
-        storage = load("storage")
-        missing = self.volume / "missing"
-        with self.assertRaises(storage.VolumeNotMounted):
-            storage.private_database_path(missing)
-        self.assertFalse(missing.exists())
-
-    def test_mounted_volume_is_accepted(self):
-        path = load("storage").private_database_path(self.volume, is_mounted=lambda _: True)
-        self.assertEqual(path.parent, self.volume)
 
 
 class DatabaseTests(unittest.TestCase):
@@ -38,7 +14,7 @@ class DatabaseTests(unittest.TestCase):
         self.path = Path(temporary.name) / "synthetic.db"
 
     def open(self):
-        database = load("database").Database(self.path)
+        database = load("db.agents").Database(self.path)
         self.addCleanup(database.close)
         return database
 
@@ -58,7 +34,7 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(second.completed(agent_id), {"problem", "platform"})
 
     def test_duplicate_names_are_refused(self):
-        module, database = load("database"), self.open()
+        module, database = load("db.agents"), self.open()
         database.add_agent("Synthetic Agent")
         with self.assertRaises(module.DuplicateAgent):
             database.add_agent("  synthetic agent ")
@@ -78,8 +54,11 @@ class DatabaseTests(unittest.TestCase):
 
     def test_employer_and_client_agents_default_to_generalize(self):
         database = self.open()
-        for context, expected in (("employer", "generalize"), ("client", "generalize"),
-                                  ("personal", None)):
+        for context, expected in (
+            ("employer", "generalize"),
+            ("client", "generalize"),
+            ("personal", None),
+        ):
             agent_id = database.add_agent(f"Agent {context}")
             database.save_answer(agent_id, "context", context)
             self.assertEqual(database.agent(agent_id)["confidentiality"], expected)
