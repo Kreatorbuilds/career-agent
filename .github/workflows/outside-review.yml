@@ -15,7 +15,7 @@ permissions:
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -27,4 +27,5 @@ jobs:
           PHASE: ${{ inputs.phase }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       - name: Show reviews
-        run: cat outside-review/phase-*-*-*.md >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ !cancelled() }}
+        run: find outside-review -name 'phase-*-*-*.md' -exec cat {} + >> "$GITHUB_STEP_SUMMARY"

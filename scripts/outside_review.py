@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
@@ -22,8 +23,9 @@ EXTRA_REVIEWER = "openai/gpt-6.3-astra"  # Phases 3 and 4
 FALLBACK = "deepseek/deepseek-v4.1-flash-1214"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # Git's fixed ID for "no files"
 MAX_CHARACTERS = 1_500_000
-MAX_REPLY_TOKENS = 16_000
-TIMEOUT_SECONDS = 600
+MAX_REPLY_TOKENS = 64_000  # Covers the model's thinking as well as its answer
+REASONING_EFFORT = "high"  # Some models default to "max", which can use the whole allowance
+TIMEOUT_SECONDS = 900
 FOLDER = Path("outside-review")
 
 PROMPT = """You are an independent senior reviewer for a public, security-sensitive Python project
@@ -76,6 +78,7 @@ def _ask(model: str, diff: str, api_key: str, post: Post) -> str | None:
     body = {
         "model": model,
         "max_tokens": MAX_REPLY_TOKENS,
+        "reasoning": {"effort": REASONING_EFFORT},
         "provider": {"zdr": True, "data_collection": "deny"},
         "messages": [
             {"role": "system", "content": PROMPT},
@@ -83,12 +86,21 @@ def _ask(model: str, diff: str, api_key: str, post: Post) -> str | None:
         ],
     }
     try:
-        choice = post(body, api_key)["choices"][0]
+        answer = post(body, api_key)
+        choice = answer["choices"][0]
         text = choice["message"]["content"]
+    except urllib.error.HTTPError as error:
+        print(f"{model} failed: HTTP {error.code}", file=sys.stderr)
+        return None
     except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
         print(f"{model} failed: {type(error).__name__}", file=sys.stderr)
         return None
-    return str(text) if text and choice.get("finish_reason") == "stop" else None
+    reason = choice.get("finish_reason")
+    if text and reason == "stop":
+        return str(text)
+    used = (answer.get("usage") or {}).get("completion_tokens")
+    print(f"{model} gave no full review: reason {reason}, tokens used {used}", file=sys.stderr)
+    return None
 
 
 def _check(diff: str) -> None:

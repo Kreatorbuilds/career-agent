@@ -1,6 +1,8 @@
 """The outside review sends only clean code, and only when asked. No test uses the network."""
 
 import json
+from email.message import Message
+from urllib.error import HTTPError
 
 import pytest
 
@@ -86,3 +88,51 @@ def test_cut_off_reply_is_not_a_completed_review(tmp_path):
     partial = {"choices": [{"message": {"content": "partial"}, "finish_reason": "length"}]}
     with pytest.raises(review.ReviewRefused, match="did not complete"):
         run(tmp_path, post=lambda *_: partial)
+
+
+def test_discarded_reply_reports_the_reason_but_not_its_text(tmp_path, capsys):
+    partial = {
+        "choices": [{"message": {"content": "partial"}, "finish_reason": "length"}],
+        "usage": {"completion_tokens": 64000},
+    }
+    with pytest.raises(review.ReviewRefused):
+        run(tmp_path, post=lambda *_: partial)
+    message = capsys.readouterr().err
+    assert "length" in message
+    assert "64000" in message
+    assert "partial" not in message
+
+
+def test_refused_request_reports_the_status_code_but_not_the_key(tmp_path, capsys):
+    def post(body, api_key):
+        raise HTTPError(review.ADDRESS, 402, f"no credit for {api_key}", Message(), None)
+
+    with pytest.raises(review.ReviewRefused):
+        run(tmp_path, post=post)
+    message = capsys.readouterr().err
+    assert "402" in message
+    assert KEY not in message
+
+
+def test_requests_leave_room_for_an_answer_after_thinking(tmp_path):
+    requests = []
+
+    def post(body, api_key):
+        requests.append(body)
+        return reply("none found")
+
+    run(tmp_path, post=post)
+    for body in requests:
+        assert body["reasoning"] == {"effort": "high"}
+        assert body["max_tokens"] >= 64_000
+
+
+def test_a_finished_review_is_kept_when_a_later_one_fails(tmp_path):
+    def post(body, api_key):
+        if body["model"] == review.REVIEWERS[0]:
+            return reply("first review")
+        raise OSError("unavailable")
+
+    with pytest.raises(review.ReviewRefused):
+        run(tmp_path, post=post)
+    assert [p.read_text() for p in tmp_path.glob("phase-0-*-*.md")] == ["first review"]
