@@ -1,0 +1,110 @@
+# Threat model
+
+## What we protect
+Career records, reviews, pay details, agent names, employer names, Claude credentials, Gmail tokens,
+and the company watchlist.
+
+## Main risks
+
+| Risk | Protection | Limit |
+|---|---|---|
+| A build script reads private data | Eject the volume before every build session | Relies on the owner. The guard is the backstop |
+| The volume is mounted during a build | The guard refuses to run commands | Covers only commands started through the guard |
+| Claude's shell commands read the data | Sandbox deny rules. The program accepts no other location | Anthropic says the sandbox is not a security boundary. A numbered volume is on the sandbox's list but was not part of the proof below |
+| Claude's file tools read the data | `Read` and `Edit` deny rules | Does not cover MCP servers |
+| An MCP server or hook reads the data | Start build sessions without either | Relies on using the documented start command |
+| Data is written to a plain folder named like the volume | The guard also refuses when `~/CareerAgentData` exists | A renamed volume, or one mounted elsewhere, is not detected |
+| A job posting contains instructions aimed at the model | Treat postings as data. Code makes approvals and submissions | A posting could still skew a score |
+| A tampered feed reaches the Mac | Signature and schema check | Does not make the text trustworthy |
+| Interview answers are saved unencrypted | The program refuses any location that is not a mounted volume | It does not check encryption until Phase 1. `volume-setup.md` step 3 does |
+| The database file is a link to another place | Links and files with a second name are refused, and the file is owner-only | A program already running as the owner could swap the file after the check |
+| Interview answers stay visible in Terminal | Close the window afterward | Relies on the owner |
+| Interview answers are recorded by Claude or an automated job | The real interview runs only in an interactive Terminal outside both | Recognizes Claude Code and common automated jobs only |
+| An agent result is exaggerated | Results without evidence, or with an unapproved estimate, are blocked | Code checks that evidence is named, not that it is true |
+| An internal role is submitted | Refused in code, whatever the settings say | Depends on roles being marked internal correctly |
+| An internal role is not recognized | Proposed for the submission phase: stop submissions if the internal employer list is empty | A misspelled employer name could be missed |
+| The server is compromised | It holds no personal data and cannot reach the Mac | The watchlist would be exposed |
+| Personal data reaches the public repo | Synthetic data only, `.gitignore`, leak checks on files and every commit, review before each push | Scans find known patterns only |
+| Claude or Gmail credentials are stolen | Kept off the server and out of the repo. Leak checks before each commit and on GitHub | Anyone using the unlocked Mac has the owner's access |
+| A dependency is malicious or vulnerable | Pinned versions and hashes, `pip-audit`, no third-party packages in the program yet | A new problem may not be known yet |
+| A GitHub Action is changed by an attacker | Actions pinned to exact commits, read-only permissions | Pins must be updated by hand or by Dependabot |
+| The OpenRouter key is exposed | Stored as a GitHub secret, used only by a workflow started by hand, $35 monthly limit | Anyone with write access could change that workflow |
+| Private data is sent to outside reviewers | gitleaks and the leak check scan exactly what is sent, sending requires `--send`, and requests require zero data retention | The scan finds known patterns only. Account settings must also exclude safety retention |
+| Claude takes an external action the owner did not approve | Kill switch, audit log, and rules enforced in code | Not connected until external actions exist |
+| The audit log is altered | Each row includes a hash of the row before it | Not detected: removing the newest rows, or rebuilding the whole log. Phase 2 adds an outside copy of the newest hash |
+| Career text is stored through phone sessions | Trusted devices, drafts by reference, no pay details | Transcripts are stored on Anthropic's servers |
+
+## Sandbox settings
+
+Checked against Anthropic's documentation on 2026-12-22. Installed Claude Code: 2.1.296.
+
+| Setting | Result |
+|---|---|
+| `sandbox.enabled` | Valid |
+| `sandbox.failIfUnavailable` | Valid. Claude Code refuses to start if the sandbox cannot |
+| `sandbox.allowUnsandboxedCommands: false` | Valid. Commands typed after `!` usually still run outside the sandbox |
+| `sandbox.credentials.files` with `mode: deny` | Valid for files and folders. Entries merge across settings files |
+
+Sources: [sandbox setup](https://code.claude.com/docs/en/sandbox-setup),
+[sandbox reference](https://code.claude.com/docs/en/sandbox-reference),
+[settings reference](https://code.claude.com/docs/en/settings-reference), and
+[permissions](https://code.claude.com/docs/en/permissions).
+
+### Build settings
+
+Active in this repo as `.claude/settings.json`:
+
+```json
+{
+  "disableAllHooks": true,
+  "permissions": {
+    "deny": [
+      "Read(~/CareerAgentData/**)",
+      "Edit(~/CareerAgentData/**)",
+      "Read(//Volumes/CareerAgentData*/**)",
+      "Edit(//Volumes/CareerAgentData*/**)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "credentials": {
+      "files": [
+        { "path": "~/CareerAgentData", "mode": "deny" },
+        { "path": "/Volumes/CareerAgentData", "mode": "deny" }
+      ]
+    }
+  }
+}
+```
+
+Start build sessions from a terminal in this folder with `claude --strict-mcp-config`. With no
+`--mcp-config` file, this loads no MCP servers.
+
+`disableAllHooks` also turns off the owner's general hooks, such as the push review reminder, in
+this repo only.
+
+### Proof, 2026-12-22
+
+Tested with Claude Code 2.1.296, using these settings with a synthetic name in place of
+`CareerAgentData`. A synthetic disk image and a synthetic home folder each held one fake file.
+
+| Check | Result |
+|---|---|
+| Ordinary shell reads both files | Succeeded, so the files were readable |
+| Claude reads them with a shell command | Blocked |
+| Claude starts a script that reads them | Blocked |
+| Claude uses its Read tool | Blocked |
+| Guard runs a command while the volume is mounted | Refused, inside and outside the sandbox |
+| `--strict-mcp-config` | No MCP servers loaded |
+
+Not tested: a request to run a command outside the sandbox. The test session did not attempt one.
+The documentation says `allowUnsandboxedCommands: false` ignores such requests.
+
+Repeat this proof after a major Claude Code update.
+
+## Server hardening (Phase 2)
+
+Follow the 12-step checklist in section 5 of the decisions file. Test the recovery console before
+closing SSH.

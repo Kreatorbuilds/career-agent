@@ -1,0 +1,27 @@
+# Private data and real settings never belong in this repo
+CareerAgentData*/
+config.yaml
+config.private.yaml
+*.dmg
+*.sparsebundle/
+*.sparseimage
+*.db
+*.sqlite*
+.env
+.env.*
+.claude/settings.local.json
+
+# Generated files
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+
+# Local tools
+.uv-cache/
+.uv-python/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+outside-review/
