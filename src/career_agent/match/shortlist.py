@@ -59,5 +59,7 @@ def build_shortlist(roles: Iterable[Role]) -> Shortlist:
     return Shortlist(
         fit=_top_roles(external, Band.FIT),
         stretch=_top_roles(external, Band.STRETCH),
-        internal=tuple(role for role in all_roles if role.is_internal),
+        internal=tuple(
+            role for role in all_roles if role.is_internal and not role.hard_requirement_failed
+        ),
     )

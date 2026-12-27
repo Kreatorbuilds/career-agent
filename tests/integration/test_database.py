@@ -22,6 +22,31 @@ class DatabaseTests(unittest.TestCase):
         self.open()
         self.assertEqual(self.path.stat().st_mode & 0o077, 0)
 
+    def test_an_existing_file_becomes_private(self):
+        self.path.touch()
+        self.path.chmod(0o644)
+        self.open()
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+
+    def test_a_link_is_refused_and_its_target_is_not_created(self):
+        target = self.path.with_name("elsewhere.db")
+        self.path.symlink_to(target)
+        with self.assertRaises(load("db.agents").UnsafeDatabaseFile):
+            self.open()
+        self.assertFalse(target.exists())
+
+    def test_a_file_with_a_second_name_is_refused(self):
+        other = self.path.with_name("elsewhere.db")
+        other.touch()
+        self.path.hardlink_to(other)
+        with self.assertRaises(load("db.agents").UnsafeDatabaseFile):
+            self.open()
+
+    def test_a_folder_is_refused(self):
+        self.path.mkdir()
+        with self.assertRaises(OSError):
+            self.open()
+
     def test_answers_and_progress_survive_reopening(self):
         first = self.open()
         agent_id = first.add_agent("Synthetic Agent")

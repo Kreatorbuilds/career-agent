@@ -1,5 +1,7 @@
 """Look for secrets and personal details in files that Git tracks or could add.
 
+Add --history to check every commit instead, including content that was deleted later.
+
 Reports the file, line, and type of each finding. It never prints the value itself.
 """
 
@@ -25,6 +27,10 @@ PATTERNS = {
 PRIVATE_FILE_TYPES = {".pdf", ".doc", ".docx", ".db", ".sqlite", ".sqlite3", ".pem", ".key"}
 
 
+class HistoryUnavailable(Exception):
+    """Some commits are missing, so the check would be incomplete."""
+
+
 def find_leaks(text: str) -> list[tuple[int, str]]:
     """Return the line number and type of each finding."""
     return [
@@ -35,10 +41,14 @@ def find_leaks(text: str) -> list[tuple[int, str]]:
     ]
 
 
+def is_private_type(path: Path) -> bool:
+    return path.suffix.lower() in PRIVATE_FILE_TYPES or path.name.startswith(".env")
+
+
 def scan_files(files: Iterable[Path]) -> list[str]:
     findings: list[str] = []
     for path in files:
-        if path.suffix.lower() in PRIVATE_FILE_TYPES or path.name.startswith(".env"):
+        if is_private_type(path):
             findings.append(f"{path}: this type of file may hold private data")
             continue
         try:
@@ -58,8 +68,43 @@ def repo_files() -> list[Path]:
     return [path for name in listing.split("\0") if name and (path := Path(name)).exists()]
 
 
+def _git(folder: Path, *arguments: str) -> str:
+    return subprocess.run(  # noqa: S603
+        ["git", *arguments],  # noqa: S607
+        cwd=folder, capture_output=True, encoding="utf-8", errors="replace", check=True,
+    ).stdout  # fmt: skip
+
+
+def scan_history(folder: Path) -> list[str]:
+    """Check every file name and every added line in the commits that lead to this one."""
+    if _git(folder, "rev-parse", "--is-shallow-repository").strip() != "false":
+        raise HistoryUnavailable("Only part of the commit history is here.")
+    log = ("log", "--diff-merges=separate", "--no-renames")
+    names = _git(folder, *log, "--format=", "--name-only", "-z", "HEAD").split("\0")
+    findings = [
+        f"history: {name}: this type of file may hold private data"
+        for name in sorted({name.strip("\n") for name in names})
+        if name and is_private_type(Path(name))
+    ]
+    commit = ""
+    for line in _git(folder, *log, "--format=%x00%h", "-p", "--no-color", "HEAD").split("\n"):
+        if line.startswith("\0"):
+            commit = line[1:]
+        elif line.startswith("+"):
+            findings.extend(f"commit {commit}: {name}" for _, name in find_leaks(line[1:]))
+    return findings
+
+
 def main(arguments: list[str]) -> int:
-    findings = scan_files([Path(item) for item in arguments] or repo_files())
+    try:
+        findings = (
+            scan_history(Path())
+            if arguments == ["--history"]
+            else scan_files([Path(item) for item in arguments] or repo_files())
+        )
+    except HistoryUnavailable as error:
+        print(f"Leak check: {error}", file=sys.stderr)
+        return 1
     for finding in findings:
         print(finding)
     print(f"Leak check: {len(findings)} finding(s).")

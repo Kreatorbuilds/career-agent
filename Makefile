@@ -26,10 +26,13 @@ security:
 
 leakcheck:
 	$(RUN) python -m scripts.leakcheck
+	$(RUN) python -m scripts.leakcheck --history
 	scripts/guarded gitleaks dir . --no-banner --redact
+	scripts/guarded gitleaks git . --log-opts=HEAD --no-banner --redact
 
 phase-gate:
 	scripts/guarded test -n "$(PHASE)"
 	scripts/guarded uv sync --locked
+	$(RUN) python -m scripts.outside_review --phase "$(PHASE)" --require-clean
 	scripts/guarded $(MAKE) -j4 test lint security leakcheck
 	$(RUN) python -m scripts.outside_review --phase "$(PHASE)"

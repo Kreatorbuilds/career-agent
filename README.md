@@ -18,7 +18,7 @@ make setup
 | `make test` | Runs the tests |
 | `make lint` | Checks style and types |
 | `make security` | Checks the code and its dependencies for known problems |
-| `make leakcheck` | Looks for secrets and personal details |
+| `make leakcheck` | Looks for secrets and personal details in files and past commits |
 | `make phase-gate PHASE=0` | Runs everything and saves a bundle for outside review |
 
 Each command is refused while the private data volume is mounted.

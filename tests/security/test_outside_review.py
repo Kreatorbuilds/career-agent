@@ -1,6 +1,8 @@
 """The outside review sends only clean code, and only when asked. No test uses the network."""
 
 import json
+import os
+import shutil
 from email.message import Message
 from urllib.error import HTTPError
 
@@ -20,8 +22,11 @@ def reply(text):
     return {"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}
 
 
-def run(tmp_path, diff=CLEAN, send=True, key=KEY, post=refuse_network, phase=0):
-    return review.run_review(diff, phase=phase, folder=tmp_path, send=send, api_key=key, post=post)
+def run(tmp_path, diff=CLEAN, send=True, key=KEY, post=refuse_network, phase=0, scan=None):
+    return review.run_review(
+        diff, phase=phase, folder=tmp_path, send=send, api_key=key, post=post,
+        scan=scan or (lambda _: None),
+    )  # fmt: skip
 
 
 def test_changes_with_a_secret_are_never_saved_or_sent(tmp_path):
@@ -136,3 +141,50 @@ def test_a_finished_review_is_kept_when_a_later_one_fails(tmp_path):
     with pytest.raises(review.ReviewRefused):
         run(tmp_path, post=post)
     assert [p.read_text() for p in tmp_path.glob("phase-0-*-*.md")] == ["first review"]
+
+
+needs_gitleaks = pytest.mark.skipif(
+    shutil.which("gitleaks") is None and "CI" not in os.environ, reason="gitleaks is not installed"
+)
+
+
+@needs_gitleaks
+def test_key_known_only_to_gitleaks_is_never_saved_or_sent(tmp_path, capfd):
+    key = "AIza" + "SyD4x7Qm2Vb9Lk3Wn8Rt5Yp1Hc6Jf0Gs2Ae"
+    for line in (f"+key = '{key}'", f"-key = '{key}'  # gitleaks:allow"):
+        with pytest.raises(review.ReviewRefused, match="gitleaks"):
+            run(tmp_path, diff=f"{CLEAN}{line}\n", scan=review.scan_with_gitleaks)
+    assert list(tmp_path.iterdir()) == []
+    assert key not in "".join(capfd.readouterr())
+
+
+@needs_gitleaks
+def test_clean_changes_pass_gitleaks(tmp_path):
+    assert run(tmp_path, send=False, scan=review.scan_with_gitleaks)
+
+
+def test_missing_gitleaks_stops_the_review(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(review.ReviewRefused, match="gitleaks"):
+        run(tmp_path, scan=review.scan_with_gitleaks)
+
+
+def test_exactly_what_is_sent_is_scanned(tmp_path):
+    scanned, requests = [], []
+
+    def post(body, api_key):
+        requests.append(body)
+        return reply("none found")
+
+    run(tmp_path, post=post, scan=scanned.append)
+    assert len(scanned) == 1
+    for body in requests:
+        assert all(message["content"] in scanned[0] for message in body["messages"])
+
+
+def test_uncommitted_changes_stop_the_review(monkeypatch, capsys):
+    monkeypatch.setattr(review, "uncommitted_files", lambda: ["scripts/example.py"])
+    monkeypatch.setattr(review.sys, "argv", ["outside_review", "--phase", "0"])
+    monkeypatch.setattr(review, "run_review", refuse_network)
+    assert review.main() == 1
+    assert "scripts/example.py" in capsys.readouterr().err

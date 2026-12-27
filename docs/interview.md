@@ -6,8 +6,9 @@ Phase 1 and are not built yet.
 
 ## How to run it
 
-Run the interview yourself in Terminal, not through Claude, so your answers stay on the encrypted
-volume.
+Run the interview yourself in the Terminal app, not through Claude, so your answers stay on the
+encrypted volume. The program refuses real answers inside Claude Code. If it asks you to run
+`make setup`, eject the volume first.
 
 1. Try it first with made-up answers. Nothing is saved:
 

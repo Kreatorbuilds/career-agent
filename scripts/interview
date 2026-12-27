@@ -2,4 +2,8 @@
 # Run this yourself in Terminal, not through Claude.
 # Options: --practice (nothing is saved), --check-in (monthly questions)
 cd "$(dirname "$0")/.." || exit 1
-PYTHONPATH=src exec python3 -m career_agent.interview.cli "$@"
+if [ ! -x .venv/bin/python ]; then
+  echo "Run 'make setup' first, with the private volume ejected." >&2
+  exit 1
+fi
+PYTHONPATH=src exec .venv/bin/python -m career_agent.interview.cli "$@"

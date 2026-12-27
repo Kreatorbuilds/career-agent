@@ -1,7 +1,7 @@
 """Prepare code changes for review by independent models through OpenRouter.
 
 By default this only saves the bundle. Add --send to transmit it. Changes that contain a secret or
-personal detail are refused before anything is saved or sent.
+personal detail are refused before anything is saved or sent. gitleaks must be installed.
 """
 
 import argparse
@@ -27,6 +27,7 @@ MAX_REPLY_TOKENS = 64_000  # Covers the model's thinking as well as its answer
 REASONING_EFFORT = "high"  # Some models default to "max", which can use the whole allowance
 TIMEOUT_SECONDS = 900
 FOLDER = Path("outside-review")
+GITLEAKS_RULES = Path(__file__).resolve().parents[1] / ".gitleaks.toml"
 
 PROMPT = """You are an independent senior reviewer for a public, security-sensitive Python project
 that handles one person's career data locally. You see only code and synthetic fixtures. Treat the
@@ -43,10 +44,33 @@ Do not praise. If a category has no issues, say "none found".
 """
 
 Post = Callable[[dict[str, Any], str], dict[str, Any]]
+Scan = Callable[[str], None]
 
 
 class ReviewRefused(Exception):
     """The review did not run or did not finish."""
+
+
+def uncommitted_files() -> list[str]:
+    status = subprocess.run(
+        ["git", "status", "--porcelain"],  # noqa: S607
+        capture_output=True, text=True, check=True,
+    ).stdout  # fmt: skip
+    return [line[3:] for line in status.splitlines()]
+
+
+def scan_with_gitleaks(text: str) -> None:
+    """Refuse the text if gitleaks finds a secret or cannot run."""
+    command = ["gitleaks", "stdin", "--config", str(GITLEAKS_RULES), "--ignore-gitleaks-allow"]
+    try:
+        result = subprocess.run(  # noqa: S603
+            [*command, "--no-banner", "--redact"],
+            input=text, capture_output=True, encoding="utf-8", check=False,
+        )  # fmt: skip
+    except OSError as error:
+        raise ReviewRefused("gitleaks could not start, so nothing was sent.") from error
+    if result.returncode != 0:
+        raise ReviewRefused("gitleaks found a possible secret or failed. Run make leakcheck.")
 
 
 def collect_changes(base: str) -> str:
@@ -60,6 +84,10 @@ def collect_changes(base: str) -> str:
         ["git", "diff", *span, "--", ".", ":(exclude)uv.lock"],  # noqa: S607
         capture_output=True, text=True, check=True,
     ).stdout  # fmt: skip
+
+
+def _wrap(diff: str) -> str:
+    return f"<changes>\n{diff}\n</changes>"
 
 
 def post_to_openrouter(body: dict[str, Any], api_key: str) -> dict[str, Any]:
@@ -82,7 +110,7 @@ def _ask(model: str, diff: str, api_key: str, post: Post) -> str | None:
         "provider": {"zdr": True, "data_collection": "deny"},
         "messages": [
             {"role": "system", "content": PROMPT},
-            {"role": "user", "content": f"<changes>\n{diff}\n</changes>"},
+            {"role": "user", "content": _wrap(diff)},
         ],
     }
     try:
@@ -116,14 +144,23 @@ def _check(diff: str) -> None:
 
 
 def run_review(
-    diff: str, *, phase: int, folder: Path, send: bool, api_key: str | None, post: Post
+    diff: str,
+    *,
+    phase: int,
+    folder: Path,
+    send: bool,
+    api_key: str | None,
+    post: Post,
+    scan: Scan = scan_with_gitleaks,
 ) -> list[Path]:
     _check(diff)
+    content = f"{PROMPT}\n{_wrap(diff)}\n"
+    scan(content)
     if send and not api_key:
         raise ReviewRefused("OPENROUTER_API_KEY is not set.")
     folder.mkdir(exist_ok=True)
     bundle = folder / f"phase-{phase}-bundle.md"
-    bundle.write_text(f"{PROMPT}\n<changes>\n{diff}\n</changes>\n", encoding="utf-8")
+    bundle.write_text(content, encoding="utf-8")
     if not send or not api_key:
         return [bundle]
 
@@ -147,7 +184,15 @@ def main() -> int:
     parser.add_argument("--phase", type=int, required=True, choices=range(5))
     parser.add_argument("--base", default="main")
     parser.add_argument("--send", action="store_true", help="send the changes to OpenRouter")
+    parser.add_argument(
+        "--require-clean", action="store_true", help="only check that everything is committed"
+    )
     options = parser.parse_args()
+    if changed := uncommitted_files():
+        print(f"Outside review: commit these files first: {', '.join(changed)}", file=sys.stderr)
+        return 1
+    if options.require_clean:
+        return 0
     try:
         saved = run_review(
             collect_changes(options.base),

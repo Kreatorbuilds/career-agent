@@ -13,8 +13,24 @@ def test_default_is_the_encrypted_volume():
     assert paths.data_dir({}) == Path("/Volumes/CareerAgentData")
 
 
-def test_setting_overrides_the_default(tmp_path):
-    assert paths.data_dir({"CAREER_DATA_DIR": str(tmp_path)}) == tmp_path.resolve()
+def test_numbered_volume_is_accepted():
+    folder = "/Volumes/CareerAgentData 1"
+    assert paths.data_dir({"CAREER_DATA_DIR": folder}) == Path(folder)
+
+
+@pytest.mark.parametrize(
+    "folder",
+    [
+        "/Volumes/Backup",
+        "/Volumes/CareerAgentData-old",
+        "/Volumes/CareerAgentData/inner",
+        "/Volumes/Backup/CareerAgentData",
+        "~/CareerAgentData",
+    ],
+)
+def test_location_without_sandbox_protection_is_refused(folder):
+    with pytest.raises(paths.UnsafeDataLocation, match="CareerAgentData"):
+        paths.data_dir({"CAREER_DATA_DIR": folder})
 
 
 @pytest.mark.parametrize("inside", [REPO, REPO / "data", REPO / "tests" / ".." / "private"])

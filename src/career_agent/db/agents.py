@@ -3,6 +3,7 @@
 import json
 import os
 import sqlite3
+import stat
 from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
@@ -46,6 +47,24 @@ class DuplicateAgent(Exception):
     """An agent with this name already exists."""
 
 
+class UnsafeDatabaseFile(OSError):
+    """The database file could lead outside the private folder."""
+
+
+def _secure_file(path: Path | str) -> None:
+    """Create or check the file. Refuse links, and let only the owner read it."""
+    descriptor = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        details = os.fstat(descriptor)
+        if not stat.S_ISREG(details.st_mode) or details.st_nlink != 1:
+            raise UnsafeDatabaseFile(f"{path} must be an ordinary file with one name.")
+        os.fchmod(descriptor, 0o600)
+        if stat.S_IMODE(os.fstat(descriptor).st_mode) != 0o600:
+            raise UnsafeDatabaseFile(f"{path} could not be made private.")
+    finally:
+        os.close(descriptor)
+
+
 def _require_known(fields: Iterable[str]) -> None:
     """Only names on this fixed list may appear in SQL text."""
     unknown = set(fields) - set(AGENT_FIELDS)
@@ -58,7 +77,9 @@ class Database:
 
     def __init__(self, path: Path | str):
         if str(path) != ":memory:":
-            os.close(os.open(path, os.O_CREAT | os.O_RDWR, 0o600))
+            if Path(path).is_symlink():
+                raise UnsafeDatabaseFile(f"{path} is a link, so answers could be saved elsewhere.")
+            _secure_file(path)
         self._connection = sqlite3.connect(path)
         self._connection.row_factory = sqlite3.Row
         self._connection.execute("PRAGMA foreign_keys = ON")

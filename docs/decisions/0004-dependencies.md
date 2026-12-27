@@ -13,6 +13,7 @@ that first needs each one, with a reason recorded here.
 | pip-audit | Find dependencies with known vulnerabilities |
 | pre-commit | Run checks before each commit |
 | gitleaks (installed separately) | Find secrets |
+| uv_build | Build the package. The version is fixed in `pyproject.toml`, because `uv.lock` does not cover it |
 
 GitHub Actions are pinned to exact commits. The gitleaks download is checked against its published
 hash.

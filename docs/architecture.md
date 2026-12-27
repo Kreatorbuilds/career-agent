@@ -35,7 +35,7 @@ These are small functions with no network or model calls. Settings cannot switch
 | Module | Rule |
 |---|---|
 | `match/bands.py` | Assigns a band from the unrounded score |
-| `match/shortlist.py` | Limits each band to 3, never pads, separates internal roles |
+| `match/shortlist.py` | Limits each band to 3, never pads, separates internal roles, excludes failed hard requirements |
 | `submit/queue.py` | Refuses internal roles and a sixth external application |
 | `safety/build_guard.py` | Refuses to run a command while the data volume is mounted |
 | `safety/evidence.py` | Blocks an agent result without evidence |
@@ -59,7 +59,8 @@ resumes after a usage limit. Heavy runs are not scheduled during a build session
 
 ## Private database
 
-The folder comes from `CAREER_DATA_DIR`. The default is `/Volumes/CareerAgentData`.
+The folder comes from `CAREER_DATA_DIR`. The default is `/Volumes/CareerAgentData`. Only that
+volume, or a numbered copy such as `CareerAgentData 1`, is accepted.
 
 A SQLite file, `career.db`, on the encrypted volume. The `agents` table fields are listed in
 `interview.md`. The owner runs the interview in Terminal, so answers do not pass through Claude.

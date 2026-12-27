@@ -44,6 +44,14 @@ class ShortlistTests(unittest.TestCase):
         self.assertEqual(len(result.internal), 7)
         self.assertEqual(role_ids(result.fit), ["external-1"])
 
+    def test_internal_role_that_fails_a_hard_requirement_is_excluded(self):
+        failed = make_role("failed", is_internal=True, hard_requirement_failed=True)
+        low_score = make_role("low-score", is_internal=True, fit_score=10.0)
+
+        result = build([failed, low_score])
+
+        self.assertEqual(role_ids(result.internal), ["low-score"])
+
     def test_fit_band_ranks_mainly_by_fit_score(self):
         strong_fit = make_role("strong-fit", fit_score=95.0, goal_alignment=50.0)
         strong_goal = make_role("strong-goal", fit_score=80.0, goal_alignment=70.0)
