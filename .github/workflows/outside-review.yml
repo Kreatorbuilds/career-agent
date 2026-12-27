@@ -1,0 +1,30 @@
+name: outside review
+# Started by hand. Sends code and synthetic data only.
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: Phase number
+        required: true
+        type: choice
+        options: ["0", "1", "2", "3", "4"]
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: scripts/guarded uv run --locked python -m scripts.outside_review --phase "$PHASE" --base origin/main --send
+        env:
+          PHASE: ${{ inputs.phase }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      - name: Show reviews
+        run: cat outside-review/phase-*-*-*.md >> "$GITHUB_STEP_SUMMARY"
