@@ -34,7 +34,7 @@ New risks: third-party packages, GitHub Actions secrets, and code sent to outsid
 | Confirm secret scanning and push protection are on | 0.7 on GitHub | Done |
 | Turn on Dependabot alerts and the dependency graph | 0.7 on GitHub | Done |
 | Turn on private vulnerability reporting | 0.7 on GitHub | To do |
-| Set up OpenRouter with zero data retention and a $35 monthly limit, then add the key as a GitHub secret | 0.10 | Key works. Owner to confirm the retention setting and limit |
+| Set up OpenRouter with zero data retention and a $35 monthly limit, then add the key as a GitHub secret | 0.10 | Done. Owner confirmed the retention settings, with no safety retention exceptions, and the limit on 2026-12-28 |
 
 ## Phase 1: career database and interview
 
