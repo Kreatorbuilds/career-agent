@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from career_agent.db.agents import Database
+from career_agent.db.database import Database
 from career_agent.interview.questions import AGENT_FIELDS
 from career_agent.safety.evidence import supported_result
 

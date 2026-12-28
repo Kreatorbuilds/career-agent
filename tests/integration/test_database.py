@@ -14,7 +14,7 @@ class DatabaseTests(unittest.TestCase):
         self.path = Path(temporary.name) / "synthetic.db"
 
     def open(self):
-        database = load("db.agents").Database(self.path)
+        database = load("db.database").Database(self.path)
         self.addCleanup(database.close)
         return database
 
@@ -31,7 +31,7 @@ class DatabaseTests(unittest.TestCase):
     def test_a_link_is_refused_and_its_target_is_not_created(self):
         target = self.path.with_name("elsewhere.db")
         self.path.symlink_to(target)
-        with self.assertRaises(load("db.agents").UnsafeDatabaseFile):
+        with self.assertRaises(load("db.connection").UnsafeDatabaseFile):
             self.open()
         self.assertFalse(target.exists())
 
@@ -39,7 +39,7 @@ class DatabaseTests(unittest.TestCase):
         other = self.path.with_name("elsewhere.db")
         other.touch()
         self.path.hardlink_to(other)
-        with self.assertRaises(load("db.agents").UnsafeDatabaseFile):
+        with self.assertRaises(load("db.connection").UnsafeDatabaseFile):
             self.open()
 
     def test_a_folder_is_refused(self):

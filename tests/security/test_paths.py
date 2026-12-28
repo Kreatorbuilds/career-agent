@@ -65,5 +65,7 @@ def test_plain_or_missing_folder_is_refused(tmp_path):
 
 
 def test_mounted_volume_is_accepted(tmp_path):
-    path = paths.private_database_path(tmp_path, is_mounted=lambda _: True)
+    path = paths.private_database_path(
+        tmp_path, is_mounted=lambda _: True, is_encrypted=lambda _: True
+    )
     assert path == tmp_path / "career.db"

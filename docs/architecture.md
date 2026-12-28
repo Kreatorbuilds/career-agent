@@ -1,6 +1,6 @@
 # Architecture
 
-The safety rules, the agents database, and the interview are built so far. See `phase-plan.md` for the order.
+The safety rules, the career database, document import, and the interview are built so far. See `phase-plan.md` for the order.
 
 ## Three separate places
 
@@ -39,6 +39,8 @@ These are small functions with no network or model calls. Settings cannot switch
 | `submit/queue.py` | Refuses internal roles and a sixth external application |
 | `safety/build_guard.py` | Refuses to run a command while the data volume is mounted |
 | `safety/evidence.py` | Blocks an agent result without evidence |
+| `safety/claims.py` | Decides whether a quote proves a statement |
+| `safety/encryption.py` | Refuses a volume that macOS does not report as encrypted |
 | `safety/kill_switch.py` | Stops external actions unless the switch is clearly off |
 | `audit/log.py` | Records actions so that edits can be detected |
 | `paths.py` | Refuses private data in a plain folder or inside any Git repo |
@@ -63,7 +65,18 @@ The folder comes from `CAREER_DATA_DIR`. The default is `/Volumes/CareerAgentDat
 volume, or a numbered copy such as `CareerAgentData 1`, is accepted.
 
 A SQLite file, `career.db`, on the encrypted volume. The `agents` table fields are listed in
-`interview.md`. The owner runs the interview in Terminal, so answers do not pass through Claude.
+`interview.md`. The owner runs the `career` command in Terminal, so records do not pass through
+Claude. An upgrade copies the database first and changes nothing if it fails. Backups stay beside the
+database.
+
+### How a document becomes a career record
+
+1. **Read (code, separate process).** Limits on size, pages, and time. Only plain text comes back.
+2. **Save.** Every line is kept as an exact quote with its location.
+3. **Suggest (code, fixed rules).** No model reads the documents.
+4. **Review (owner).** Accept, edit, or skip each suggestion.
+5. **Label (code).** VERIFIED only when a quote from a document the owner has checked says the same
+   thing, with the same numbers. Everything else is STATED. The database also enforces this.
 
 ## Phone access
 

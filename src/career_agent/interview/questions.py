@@ -34,6 +34,8 @@ class AnswerKind(Enum):
     SEVERAL = "several"
     YES_NO = "yes_no"
     DATE = "date"
+    NUMBER = "number"
+    LIST = "list"
 
 
 Agent = Mapping[str, object]
@@ -62,6 +64,7 @@ class Step:
     kind: AnswerKind = AnswerKind.TEXT
     choices: tuple[str, ...] = ()
     applies: Callable[[Agent], bool] = _always
+    other: bool = False
 
 
 AGENT_STEPS = (
@@ -123,6 +126,21 @@ AGENT_STEPS = (
 )
 
 AGENT_FIELDS = tuple(step.field for step in AGENT_STEPS)
+
+# Parts of an agent record that can be changed. Linked fields are always asked again together.
+_LINKED = {
+    "stage": ("stage", "stage_since"),
+    "result": tuple(name for name in AGENT_FIELDS if name.startswith("result_"))
+    + ("estimate_approved",),
+}
+AGENT_PARTS = {
+    **{
+        name.replace("_", " "): (name,)
+        for name in AGENT_FIELDS
+        if not any(name in fields for fields in _LINKED.values())
+    },
+    **_LINKED,
+}
 
 # Monthly check-in: a yes reopens only the fields listed beside the question.
 CHECK_IN_GROUPS = (

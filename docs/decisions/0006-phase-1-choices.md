@@ -1,0 +1,37 @@
+# Phase 1 choices
+
+The owner approved these on 2026-12-27. Item 6 replaces an earlier rule that AI-written text could never
+be proof.
+
+1. Claude does not read the owner's documents in this phase. Fixed rules suggest records, and the
+   owner confirms them in Terminal.
+2. The owner's own words count as evidence, labeled STATED. Only a document quote gives VERIFIED. AI
+   agent results still need separate proof.
+3. Job, draft, and application tables wait for the phases that use them.
+4. Scanned documents are not supported. The file needs selectable text.
+5. TXT and MD files are supported as well as PDF and DOCX.
+6. What matters is whether the owner has checked a document, not who typed it. The import asks, "Have
+   you checked that everything in this document is true?" Until the answer is yes, its records stay
+   STATED. The next import asks again.
+7. Repeats are grouped, and different numbers or dates are flagged. An item already accepted or
+   rejected, with the same words in the same job, is not asked about again.
+8. `career add` saves one thing at any time. `career edit` corrects or removes it. A change is compared
+   with the documents again, so it can lose or regain VERIFIED. Removal also deletes earlier versions,
+   but not database backups.
+
+## Differences from the handoff
+
+| Handoff | Built | Why |
+|---|---|---|
+| Separate tables for goals, voice, leadership, and preferences | One `answers` table with a fixed key for each question, plus the history | Each is a single answer. Later phases read them by key |
+| `interviewer` skill | `career interview` in Terminal | Approved in `0003`. Answers do not pass through Claude |
+| Confidential terms tagged on each record | Mentions are searched for each time | A saved tag could be out of date after a new name is added |
+| `source_ids` column | `claim_evidence` table | One record can have several quotes |
+| `checkins`: changes applied | The transcript, with changes kept in each record's history | Avoids storing the same change twice |
+
+## Known limits
+
+- A title and dates on separate resume lines give a STATED role, because one quote must hold the
+  whole claim.
+- Text in Word headers and footers is not imported.
+- The importer cannot tell whether a document is true.

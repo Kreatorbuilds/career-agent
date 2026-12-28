@@ -16,7 +16,14 @@ and the company watchlist.
 | Data is written to a plain folder named like the volume | The guard also refuses when `~/CareerAgentData` exists | A renamed volume, or one mounted elsewhere, is not detected |
 | A job posting contains instructions aimed at the model | Treat postings as data. Code makes approvals and submissions | A posting could still skew a score |
 | A tampered feed reaches the Mac | Signature and schema check | Does not make the text trustworthy |
-| Interview answers are saved unencrypted | The program refuses any location that is not a mounted volume | It does not check encryption until Phase 1. `volume-setup.md` step 3 does |
+| Private records are saved unencrypted | The program refuses a location that is not a mounted volume, or that macOS does not report as an encrypted disk image. Any doubt counts as not encrypted | Checked at the start of each run only. FileVault is not checked |
+| An imported document contains instructions | No model reads it. Its text is stored as plain data | Phase 2 will show chosen quotes to a model, and must treat them as untrusted |
+| An imported file is built to attack the reader | A separate process with an empty environment, limits on size, pages, and time, no links or macros opened, and a checked reply | That process still runs with the owner's file access |
+| Document text changes what Terminal shows | Control and direction characters are removed | Look-alike letters are not detected |
+| A document overstates a claim | Numbers, units, and words such as "helped" or "planned" must match. The owner reviews every suggestion | Fixed rules can miss a change in meaning. A true quote does not prove that the document is right |
+| A document holds something untrue, such as a number that AI added | The import asks whether the owner has checked it. An unchecked document never gives VERIFIED | Relies on the owner checking carefully |
+| A confidential name is missed | Every record is searched each time, ignoring letter case, spaces, and hyphens | Abbreviations, misspellings, and names not on the list are missed |
+| An upgrade damages the database | It is copied first, and a failed upgrade changes nothing | Old backups hold private data and stay on the volume until the owner deletes them |
 | The database file is a link to another place | Links and files with a second name are refused, and the file is owner-only | A program already running as the owner could swap the file after the check |
 | Interview answers stay visible in Terminal | Close the window afterward | Relies on the owner |
 | Interview answers are recorded by Claude or an automated job | The real interview runs only in an interactive Terminal outside both | Recognizes Claude Code and common automated jobs only |
@@ -26,7 +33,7 @@ and the company watchlist.
 | The server is compromised | It holds no personal data and cannot reach the Mac | The watchlist would be exposed |
 | Personal data reaches the public repo | Synthetic data only, `.gitignore`, leak checks on files and every commit, review before each push | Scans find known patterns only |
 | Claude or Gmail credentials are stolen | Kept off the server and out of the repo. Leak checks before each commit and on GitHub | Anyone using the unlocked Mac has the owner's access |
-| A dependency is malicious or vulnerable | Pinned versions and hashes, `pip-audit`, no third-party packages in the program yet | A new problem may not be known yet |
+| A dependency is malicious or vulnerable | Pinned versions and hashes, `pip-audit`, and few packages, each with a recorded reason | A new problem may not be known yet |
 | A GitHub Action is changed by an attacker | Actions pinned to exact commits, read-only permissions | Pins must be updated by hand or by Dependabot |
 | The OpenRouter key is exposed | Stored as a GitHub secret, used only by a workflow started by hand, $35 monthly limit | Anyone with write access could change that workflow |
 | Private data is sent to outside reviewers | gitleaks and the leak check scan exactly what is sent, sending requires `--send`, and requests require zero data retention | The scan finds known patterns only. Account settings must also exclude safety retention |

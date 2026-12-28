@@ -46,14 +46,14 @@ class Session:
         except StopIteration:
             raise EOFError from None
 
-    def run(self, name="run_interview"):
-        getattr(load("interview.session"), name)(self.database, self.read, self.output.append)
+    def run(self):
+        load("interview.topics").run_topic(self.database, "agents", self.read, self.output.append)
         return self
 
 
 class InterviewTests(unittest.TestCase):
     def setUp(self):
-        self.database = load("db.agents").Database(":memory:")
+        self.database = load("db.database").Database(":memory:")
         self.addCleanup(self.database.close)
 
     def session(self, *answers):
@@ -130,7 +130,10 @@ class InterviewTests(unittest.TestCase):
         self.assertEqual(self.agent()["stage_since"], "2030-04")
 
     def check_in(self, *answers):
-        Session(self.database, answers).run("run_check_in")
+        session = Session(self.database, ("", "no", *answers))  # no new project or training
+        load("interview.check_ins").run_check_in(
+            self.database, "monthly", session.read, session.output.append
+        )
 
     def test_stage_change_keeps_the_existing_result(self):
         self.session("One", "", *FULL_AGENT, "Judgment")

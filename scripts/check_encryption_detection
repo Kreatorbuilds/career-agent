@@ -1,0 +1,35 @@
+#!/bin/sh
+# Check the encryption test against two real, made-up disk images. Run this in Terminal.
+# It creates both in a temporary folder, then removes them. It never touches the private volume.
+cd "$(dirname "$0")/.." || exit 1
+work=$(mktemp -d "${TMPDIR:-/tmp}/career-check.XXXXXX") || exit 1
+cleanup() {
+  for name in locked plain; do
+    hdiutil detach "$work/$name-mount" >/dev/null 2>&1
+  done
+  rm -rf "$work/locked.sparsebundle" "$work/plain.sparsebundle"
+  rmdir "$work/locked-mount" "$work/plain-mount" "$work" 2>/dev/null
+}
+trap cleanup EXIT
+fail() {
+  echo "macOS could not create the test images. Run this in Terminal, not through Claude." >&2
+  exit 1
+}
+mkdir "$work/locked-mount" "$work/plain-mount"
+printf 'synthetic' | hdiutil create -quiet -size 100m -type SPARSEBUNDLE -fs APFS -volname SyntheticLocked \
+  -encryption AES-256 -stdinpass "$work/locked.sparsebundle" || fail
+hdiutil create -quiet -size 100m -type SPARSEBUNDLE -fs APFS -volname SyntheticPlain "$work/plain.sparsebundle" || fail
+printf 'synthetic' | hdiutil attach -quiet -nobrowse -stdinpass \
+  -mountpoint "$work/locked-mount" "$work/locked.sparsebundle" || fail
+hdiutil attach -quiet -nobrowse -mountpoint "$work/plain-mount" "$work/plain.sparsebundle" || fail
+PYTHONPATH=src .venv/bin/python - "$work" <<'PYTHON'
+import sys
+from pathlib import Path
+
+from career_agent.safety.encryption import is_encrypted
+
+work = Path(sys.argv[1]).resolve()
+locked, plain = is_encrypted(work / "locked-mount"), is_encrypted(work / "plain-mount")
+print(f"Encrypted image recognized: {locked}\nPlain image refused: {not plain}")
+sys.exit(0 if locked and not plain else 1)
+PYTHON

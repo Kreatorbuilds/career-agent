@@ -1,8 +1,14 @@
 # Dependencies
 
-Exact versions and file hashes are pinned in `uv.lock`. The program itself has no third-party
-packages yet. Pydantic, Typer, RenderCV, and Playwright from the handoff will be added in the phase
-that first needs each one, with a reason recorded here.
+Exact versions and file hashes are pinned in `uv.lock`. RenderCV and Playwright from the handoff will
+be added in the phase that first needs each one, with a reason recorded here.
+
+| Program package | Why |
+|---|---|
+| pydantic | Checks the reply from the separate process that reads documents |
+| typer | Provides the `career` command |
+| pypdf | Reads text from PDF files. Written in Python, with no outside programs |
+| python-docx | Reads text from Word files. Uses lxml, with outside XML entities turned off |
 
 | Development tool | Why |
 |---|---|
