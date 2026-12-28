@@ -20,16 +20,17 @@ and the company watchlist.
 | An imported document contains instructions | No model reads it. Its text is stored as plain data | Phase 2 will show chosen quotes to a model, and must treat them as untrusted |
 | An imported file is built to attack the reader | A separate process with an empty environment, limits on size, pages, and time, no links or macros opened, and a checked reply | That process still runs with the owner's file access |
 | Document text changes what Terminal shows | Control and direction characters are removed | Look-alike letters are not detected |
-| A document overstates a claim | Numbers, units, and words such as "helped" or "planned" must match. The owner reviews every suggestion | Fixed rules can miss a change in meaning. A true quote does not prove that the document is right |
+| A document overstates a claim | Numbers, units, the meaning of each date, and words such as "helped" or "planned" must match. The database refuses a changed fact that keeps VERIFIED. The owner reviews every suggestion | Fixed rules can miss a change in meaning. A true quote does not prove that the document is right |
 | A document holds something untrue, such as a number that AI added | The import asks whether the owner has checked it. An unchecked document never gives VERIFIED | Relies on the owner checking carefully |
-| A confidential name is missed | Every record is searched each time, ignoring letter case, spaces, and hyphens | Abbreviations, misspellings, and names not on the list are missed |
+| A confidential name is missed | Every record is searched each time, with earlier versions and suggestions, ignoring letter case, spaces, and hyphens | Abbreviations, misspellings, and names not on the list are missed |
 | An upgrade damages the database | It is copied first, and a failed upgrade changes nothing | Old backups hold private data and stay on the volume until the owner deletes them |
-| The database file is a link to another place | Links and files with a second name are refused, and the file is owner-only | A program already running as the owner could swap the file after the check |
+| The database file or `documents` folder leads to another place | Links, files with a second name, and folders on another disk are refused. Both are owner-only | A program already running as the owner could swap one after the check |
+| The database writes temporary data outside the volume | SQLite keeps it in memory, and the program stops if it cannot | macOS can still move memory to disk. FileVault protects that |
 | Interview answers stay visible in Terminal | Close the window afterward | Relies on the owner |
 | Interview answers are recorded by Claude or an automated job | The real interview runs only in an interactive Terminal outside both | Recognizes Claude Code and common automated jobs only |
 | An agent result is exaggerated | Results without evidence, or with an unapproved estimate, are blocked | Code checks that evidence is named, not that it is true |
 | An internal role is submitted | Refused in code, whatever the settings say | Depends on roles being marked internal correctly |
-| An internal role is not recognized | Proposed for the submission phase: stop submissions if the internal employer list is empty | A misspelled employer name could be missed |
+| An internal role is not recognized | The interview collects the employer names, but nothing uses them yet. Proposed for the submission phase: stop submissions if the internal employer list is empty | A misspelled employer name could be missed |
 | The server is compromised | It holds no personal data and cannot reach the Mac | The watchlist would be exposed |
 | Personal data reaches the public repo | Synthetic data only, `.gitignore`, leak checks on files and every commit, review before each push | Scans find known patterns only |
 | Claude or Gmail credentials are stolen | Kept off the server and out of the repo. Leak checks before each commit and on GitHub | Anyone using the unlocked Mac has the owner's access |

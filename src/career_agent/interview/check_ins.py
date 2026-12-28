@@ -7,6 +7,7 @@ from career_agent.interview.session import check_in_agents
 from career_agent.interview.topics import find_topic, review_topic
 
 HELP = "Press Return if there is nothing to add, or type stop to finish later."
+SAVE = "Save this as an achievement?"
 KINDS = ("weekly", "monthly", "quarterly")
 # Each question, and whether its answer could be an achievement.
 WEEKLY = (
@@ -28,28 +29,37 @@ class _CheckIn:
         self.id = database.start_check_in(kind)
 
     def questions(self, questions: tuple[tuple[str, bool], ...]) -> None:
-        answered = {prompt for prompt, _ in self.database.check_in_transcript(self.id)}
+        answered = dict(self.database.check_in_transcript(self.id))
         for prompt, may_be_achievement in questions:
-            if prompt in answered:
-                continue
-            answer = ask(self.read, prompt)
-            answer = "" if answer.lower() == "skip" else answer
-            self.database.add_check_in_answer(self.id, prompt, answer)
-            if (
-                answer
-                and may_be_achievement
-                and ask_yes_or_no(self.read, self.write, "Save this as an achievement?")
-            ):
+            answer = answered.get(prompt)
+            decision = f"{prompt} {SAVE}"
+            if answer is None:
+                answer = ask(self.read, prompt)
+                answer = "" if answer.lower() == "skip" else answer
+                self.database.add_check_in_answer(self.id, prompt, answer)
+            elif answer and may_be_achievement and decision not in answered:
+                self.write(f"Your earlier answer: {answer}")
+            if answer and may_be_achievement and decision not in answered:
+                self._offer_achievement(answer, decision)
+
+    def _offer_achievement(self, answer: str, decision: str) -> None:
+        """Record the decision, so that stopping here asks again next time."""
+        keep = ask_yes_or_no(self.read, self.write, SAVE)
+        with self.database.saving():
+            if keep:
                 self.database.add_achievement(answer, said=answer)
-                self.write("Saved as STATED (your own words).")
+            self.database.add_check_in_answer(self.id, decision, "yes" if keep else "no")
+        if keep:
+            self.write("Saved as STATED (your own words).")
 
     def trainings(self) -> None:
         prompt = "Did you deliver any training to add?"
         while ask_yes_or_no(self.read, self.write, prompt):
             values = fill_form(self.read, self.write, "trainings_delivered", {})
             said = "; ".join(str(value) for value in values.values() if value is not None)
-            self.database.add_record("trainings_delivered", values, said=said)
-            self.database.add_check_in_answer(self.id, prompt, said)
+            with self.database.saving():
+                self.database.add_record("trainings_delivered", values, said=said)
+                self.database.add_check_in_answer(self.id, prompt, said)
             prompt = "Is there another training to add?"
 
 

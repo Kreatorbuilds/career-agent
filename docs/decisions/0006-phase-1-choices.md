@@ -19,6 +19,13 @@ be proof.
    with the documents again, so it can lose or regain VERIFIED. Removal also deletes earlier versions,
    but not database backups.
 
+9. Dates must mean the same as in the document. A quote that says 2015 to 2018 cannot verify reversed
+   dates or a current job. Episodes and hours need their unit in the quote.
+10. Everything about one suggestion is saved together. Stopping partway saves none of it, and the next
+    import asks again.
+
+Items 9 and 10 came from the outside review on 2026-12-28.
+
 ## Differences from the handoff
 
 | Handoff | Built | Why |
@@ -34,4 +41,6 @@ be proof.
 - A title and dates on separate resume lines give a STATED role, because one quote must hold the
   whole claim.
 - Text in Word headers and footers is not imported.
+- One date beside a job or degree is not enough to verify its start date.
+- After "no" to "Did it go live later?", choosing back does not restore live. Use `career edit`.
 - The importer cannot tell whether a document is true.

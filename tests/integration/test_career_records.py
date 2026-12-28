@@ -109,3 +109,54 @@ def test_unknown_table_or_field_is_refused(database):
     for table, values in (("sqlite_master", {"name": "x"}), ("skills", {"name = 'x' --": "y"})):
         with pytest.raises(ValueError, match="Unknown"):
             database.add_record(table, values, said="x")
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "label"),
+    [("2015", "2018", "VERIFIED"), ("2018", "2015", "STATED"), ("2015", None, "STATED")],
+)
+def test_role_dates_must_mean_the_same_as_the_quote(database, start, end, label):
+    span = database.spans(add_document(database, "Lead, Example Co, 2015 - 2018"))[0]
+    values = {"title": "Lead", "employer": "Example Co", "start_date": start, "end_date": end}
+    record_id = database.add_record("roles", values, span_id=span["id"])
+    assert database.record("roles", record_id)["claim_label"] == label
+
+
+def test_episodes_and_hours_can_be_verified(database):
+    talks, course = database.spans(
+        add_document(database, "Safety Talks, 6 episodes", "AI Course, 12 hours")
+    )
+    talk = {"title": "Safety Talks", "episodes": 6}
+    saved = database.add_record("trainings_delivered", talk, span_id=talks["id"])
+    assert database.record("trainings_delivered", saved)["claim_label"] == "VERIFIED"
+    saved = database.add_record("learning", {"course": "AI Course", "hours": 12},
+                                span_id=course["id"])  # fmt: skip
+    assert database.record("learning", saved)["claim_label"] == "VERIFIED"
+    database.update_record("learning", saved, {"hours": 13})
+    assert database.record("learning", saved)["claim_label"] == "STATED"
+
+
+def test_verified_facts_cannot_be_changed_without_a_new_check(database):
+    span = database.spans(add_document(database, "Cut late reviews by 30%"))[0]
+    record_id = database.add_achievement("Cut late reviews by 30%", span_id=span["id"])
+    change = "UPDATE achievements SET statement = 'Cut late reviews by 90%' WHERE id = ?"
+    with pytest.raises(sqlite3.IntegrityError, match="checked again"):
+        database._connection.execute(change, (record_id,))
+    with pytest.raises(sqlite3.IntegrityError, match="cannot change"):
+        database._connection.execute("UPDATE evidence_spans SET quote = 'Cut by 90%'")
+    assert database.achievement(record_id)["statement"] == "Cut late reviews by 30%"
+
+
+def test_steps_saved_together_are_all_undone_after_a_failure(database):
+    def save_two():
+        with database.saving():
+            database.add_achievement("Led a team", said="x")
+            database.add_achievement("Wrote a guide", said="x")
+            raise RuntimeError("synthetic failure")
+
+    with pytest.raises(RuntimeError):
+        save_two()
+    assert database.achievements() == []
+    database.add_achievement("Led a team", said="x")
+    database._connection.rollback()  # has no effect, because the record is already saved
+    assert len(database.achievements()) == 1

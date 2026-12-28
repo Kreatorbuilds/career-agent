@@ -19,6 +19,17 @@ _STAGES = (
     ("prototype", r"prototypes?|proof[ -]of[ -]concept|poc"),
     ("pilot", r"pilot(?:s|ed|ing)?|beta|trial(?:s|ed|ing)?"),
 )
+# The words that must come with each amount.
+UNITS = {
+    "episodes": r"(?:episodes?|sessions?|videos?|parts?)",
+    "hours": r"(?:hours?|hrs?)",
+}
+_RANGE_BEFORE = re.compile(r"\d\s*(?:[-\u2013\u2014]|to|or|and)\s*$", re.IGNORECASE)
+_MORE_AFTER = re.compile(
+    r"\s*(?:and\s+)?\d|\W*(?:and\s+)?\d+\s*(?:m|mins?|minutes?)\b"
+    r"|\s*/|\W*(?:a|an|per|each|every|daily|weekly|monthly)\b",
+    re.IGNORECASE,
+)
 _WORD = re.compile(
     r"(?:(?<!\S)[-\u2212])?[$\u20ac\u00a3]?\d+(?:\.\d+)*[%\w]*|[^\W\d_]+(?:['+#&-][^\W\d_]*)*"
 )
@@ -58,6 +69,18 @@ def supported_by(statement: str, quote: str) -> bool:
             dropped = given[:start] + after
             return not QUALIFIERS.intersection(dropped)
     return False
+
+
+def amount_supported(field: str, amount: float, quote: str) -> bool:
+    """True when the quote gives this exact amount with its unit, such as 12 hours."""
+    text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", unicodedata.normalize("NFKC", quote))
+    number, unit = re.escape(f"{amount:.15g}"), UNITS[field]
+    pattern = rf"(?<![\w.$]){number}[ -]?{unit}\b|\b{unit}\s*:\s*{number}(?![\w%]|\.\d)"
+    exact = any(
+        not _RANGE_BEFORE.search(text[: found.start()]) and not _MORE_AFTER.match(text, found.end())
+        for found in re.finditer(pattern, text, re.IGNORECASE)
+    )
+    return exact and not QUALIFIERS.intersection(words(quote))
 
 
 def stage_in(text: str) -> str | None:

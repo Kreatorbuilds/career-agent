@@ -7,7 +7,8 @@ from career_agent.db.career import CareerRecords
 from career_agent.db.connection import Record
 from career_agent.safety.claims import words
 
-Saved = tuple[str, int, bool]  # table, record ID, and whether this suggestion created the record
+# Table, record ID, and whether this suggestion created the record. A removed record has no ID.
+Saved = tuple[str, int, bool]
 
 _SELECT = (
     "SELECT c.*, s.quote, s.location, s.document_id, d.name AS document, d.checked "
@@ -23,7 +24,7 @@ class SuggestionRecords(CareerRecords):
     def close_candidate(self, candidate_id: int, saved: Iterable[Saved]) -> None:
         """Mark a suggestion as accepted, or as skipped when nothing was saved."""
         records = list(saved)
-        with self._connection as connection:
+        with self.saving() as connection:
             connection.execute(
                 "UPDATE candidates SET status = ?, records = ? WHERE id = ?",
                 ("accepted" if records else "skipped", json.dumps(records), candidate_id),
@@ -39,7 +40,7 @@ class SuggestionRecords(CareerRecords):
         saved = json.loads(rows[0]["records"]) if rows else []
         return int(saved[0][1]) if saved and self._exists("roles", saved[0][1]) else None
 
-    def _exists(self, table: str, record_id: int) -> bool:
+    def _exists(self, table: str, record_id: int | None) -> bool:
         if table != "agents":
             return any(row["id"] == record_id for row in self.records(table))
         return bool(self._rows("SELECT 1 FROM agents WHERE id = ?", (record_id,)))
@@ -58,11 +59,12 @@ class SuggestionRecords(CareerRecords):
             saved = [(table, record_id) for table, record_id, _ in json.loads(earlier["records"])]
             if not all(self._exists(table, record_id) for table, record_id in saved):
                 continue  # the owner removed it later, so ask again
-            for table, record_id in saved:
-                self._repeat(table, record_id, candidate["span_id"])
-            self.close_candidate(
-                candidate["id"], [(table, record_id, False) for table, record_id in saved]
-            )
+            with self.saving():
+                for table, record_id in saved:
+                    self._repeat(table, record_id, candidate["span_id"])
+                self.close_candidate(
+                    candidate["id"], [(table, record_id, False) for table, record_id in saved]
+                )
             return True
         return False
 
@@ -76,9 +78,11 @@ class SuggestionRecords(CareerRecords):
         """Undo a decision, and remove what it added."""
         (row,) = self._rows("SELECT * FROM candidates WHERE id = ?", (candidate_id,))
         records = json.loads(row["records"])
-        with self._connection:
+        with self.saving():
             self._set_waiting(candidate_id)
             for table, record_id, created in records:
+                if record_id is None:
+                    continue
                 if created:
                     self._reopen_repeats(table, record_id)
                     self._delete_record(table, record_id)
@@ -104,10 +108,24 @@ class SuggestionRecords(CareerRecords):
         if table != "agents":
             self._relabel(table, record_id)
 
+    def _forget(self, table: str, record_id: int) -> None:
+        """SQLite can give a removed record's ID to a new one, so no suggestion may keep it."""
+        for row in self._rows("SELECT id, records FROM candidates WHERE records != '[]'"):
+            saved = json.loads(row["records"])
+            kept = [
+                [name, None if (name, number) == (table, record_id) else number, created]
+                for name, number, created in saved
+            ]
+            if kept != saved:
+                self._connection.execute(
+                    "UPDATE candidates SET records = ? WHERE id = ?", (json.dumps(kept), row["id"])
+                )
+
     def _delete_record(self, table: str, record_id: int) -> None:
         """Remove a record, its earlier versions, and the owner's words behind it."""
         run = self._connection.execute
         place = (table, record_id)
+        self._forget(table, record_id)
         statements = self._rows(
             "SELECT statement_id FROM claim_evidence "
             "WHERE record_table = ? AND record_id = ? AND statement_id IS NOT NULL",

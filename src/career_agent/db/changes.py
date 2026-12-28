@@ -9,7 +9,7 @@ from career_agent.db.suggestions import SuggestionRecords
 class ChangeRecords(SuggestionRecords):
     def mark_checked(self, document_id: int) -> None:
         """The owner says this document is true, so its quotes can now verify records."""
-        with self._connection as connection:
+        with self.saving() as connection:
             connection.execute(
                 "UPDATE source_documents SET checked = 1 WHERE id = ?", (document_id,)
             )
@@ -26,7 +26,7 @@ class ChangeRecords(SuggestionRecords):
         check_known(table, values)
         changes = ", ".join(f"{field} = ?" for field in values)
         query = f"UPDATE {table} SET claim_label = 'STATED', {changes} WHERE id = ?"  # noqa: S608  # nosec B608
-        with self._connection as connection:
+        with self.saving() as connection:
             connection.execute(
                 "INSERT INTO record_history (record_table, record_id, record) VALUES (?, ?, ?)",
                 (table, record_id, json.dumps(self.record(table, record_id), ensure_ascii=False)),
@@ -39,5 +39,5 @@ class ChangeRecords(SuggestionRecords):
         """Remove a record for good. The document it came from is kept."""
         if table != "agents":
             check_known(table)
-        with self._connection:
+        with self.saving():
             self._delete_record(table, record_id)

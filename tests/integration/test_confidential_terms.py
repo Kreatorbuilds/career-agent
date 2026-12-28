@@ -4,6 +4,7 @@ import pytest
 
 from career_agent.db.career import Line, NewDocument
 from career_agent.db.database import Database
+from career_agent.db.topics import PLACES
 
 
 @pytest.fixture
@@ -57,3 +58,36 @@ def test_same_term_is_saved_once(database):
 def test_empty_term_is_refused(database, term):
     with pytest.raises(ValueError, match="name"):
         database.add_term(term, "project")
+
+
+def test_earlier_versions_and_suggestions_are_searched(database):
+    record_id = database.add_achievement("Built Bluebird", said="ok")
+    database.update_record("achievements", record_id, {"statement": "Built a tool"})
+    agent_id = database.add_agent("Helper")
+    database.save_answer(agent_id, "problem", "Bluebird was slow")
+    database.reopen(agent_id, ("problem",))
+    database.save_topic_answer("goal", "Direction", "Leave Bluebird")
+    database.save_topic_answer("goal", "Direction", "Lead a team")
+    document = NewDocument("notes.txt", "notes.txt", "project notes", True, "b" * 64)
+    database.add_document(document, [Line("Ran it", "line 1")], [(0, "achievement", "Bluebird")])
+    database.add_term("Bluebird", "project")
+    assert {row["place"] for row in database.confidential_mentions()} >= {
+        "record_history", "agent_history", "answer_history", "candidates",
+    }  # fmt: skip
+
+
+def test_names_inside_saved_lists_are_read_as_text(database):
+    check_in = database.start_check_in("weekly")
+    database.add_check_in_answer(check_in, "?", 'Moved Red\tFox and the "Blue\nSky" tool')
+    database.save_topic_answer("goal", "Direction", '["Red\\tFox"]')
+    database.add_term("Red Fox", "project")
+    database.add_term("Blue Sky", "project")
+    found = {(row["term"], row["place"]) for row in database.confidential_mentions()}
+    assert found >= {("Red Fox", "check_ins"), ("Blue Sky", "check_ins"), ("Red Fox", "answers")}
+
+
+def test_every_table_is_searched_or_holds_no_text_of_its_own(database):
+    tables = {row["name"] for row in database._rows(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+    )}  # fmt: skip
+    assert tables - set(PLACES) == {"progress", "claim_evidence", "confidential_terms"}

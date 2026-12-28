@@ -13,6 +13,7 @@ import typer
 
 from career_agent.db.career import FIELDS
 from career_agent.db.database import Database
+from career_agent.db.files import secure_folder
 from career_agent.ingest.review import run_import
 from career_agent.interview.changes import run_add, run_edit
 from career_agent.interview.check_ins import run_check_in
@@ -81,7 +82,7 @@ def _open(practice: bool) -> tuple[Database, Path]:
     try:
         path = private_database_path(data_dir())
         documents = path.parent / "documents"
-        documents.mkdir(mode=0o700, exist_ok=True)
+        secure_folder(documents)
         return Database(path), documents
     except (
         UnsafeDataLocation,

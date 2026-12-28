@@ -105,7 +105,7 @@ def test_weekly_check_in_can_become_an_achievement(owner, database):
     (saved,) = database.check_ins()
     assert saved["kind"] == "weekly"
     assert [answer for _, answer in json.loads(saved["transcript"])] == [
-        "Shipped a synthetic guide", "", "Reviews fell by 3",
+        "Shipped a synthetic guide", "yes", "", "Reviews fell by 3", "no",
     ]  # fmt: skip
 
 
@@ -147,3 +147,21 @@ def test_document_pilot_needs_confirmation_before_live(owner, database):
     owner.run(run_topic, "agents", answers=[*start, "live", "no", "live", "yes"])
     assert any("calls this agent a pilot" in prompt for prompt in owner.prompts)
     assert database.agent(agent_id)["stage"] == "live"
+
+
+def test_stopping_before_saving_an_achievement_asks_again(owner, database):
+    owner.run(run_check_in, "weekly", answers=["Shipped a synthetic guide", "stop"])
+    assert database.achievements() == []
+    owner.prompts.clear()
+    output = owner.run(run_check_in, "weekly", answers=["yes"])
+    assert "Save this as an achievement?" in owner.prompts[0]
+    assert "Shipped a synthetic guide" in output
+    assert [row["statement"] for row in database.achievements()] == ["Shipped a synthetic guide"]
+    owner.prompts.clear()
+    owner.run(run_check_in, "weekly", answers=[])
+    assert "led or taught this week" in owner.prompts[0]
+
+
+def test_internal_employer_question_promises_only_what_is_built():
+    (question,) = [q for q in ALL_QUESTIONS if q.key == "internal_employers"]
+    assert "never applies" not in question.prompt

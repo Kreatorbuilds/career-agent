@@ -115,8 +115,9 @@ class Importer:
                 else:
                     self.write("This is the first suggestion in this session.")
                 continue
-            saved = [] if answer == "no" else self._save(candidate, edit=answer == "edit")
-            self.database.close_candidate(candidate["id"], saved)
+            with self.database.saving():
+                saved = [] if answer == "no" else self._save(candidate, edit=answer == "edit")
+                self.database.close_candidate(candidate["id"], saved)
             reviewed.append(candidate["id"])
             for table, record_id, _ in saved:
                 self._report(table, record_id)
@@ -185,8 +186,8 @@ class Importer:
 
     def _save_skills(self, candidate: Record) -> list[Saved]:
         text = candidate["text"].partition(":")[2] or candidate["text"]
-        names = list(dict.fromkeys(part.strip(" .") for part in _split_skills(text)))
-        skills = [name for name in names if name]
+        found = [name for part in _split_skills(text) if (name := part.strip(" ."))]
+        skills = list({name.casefold(): name for name in reversed(found)}.values())[::-1]
         listed = "  ".join(f"{number}. {name}" for number, name in enumerate(skills, 1))
         prompt = f"{listed}\nPress Return to keep all, or enter the numbers to leave out."
         while True:
@@ -210,23 +211,25 @@ class Importer:
             self.write("Please enter a name.")
         known = {agent["name"].casefold(): agent["id"] for agent in self.database.agents()}
         agent_id, created = known.get(name.casefold()), False
+        stage = stage_in(candidate["quote"])
+        was_live = agent_id is not None and self.database.agent(agent_id)["stage"] == "live"
+        went_live = bool(stage) and was_live and ask_yes_or_no(
+            self.read, self.write,
+            f"You said this agent is live, but this calls it a {stage}. Did it go live later?",
+        )  # fmt: skip
         if agent_id is None:
             try:
                 agent_id, created = self.database.add_agent(name), True
             except DuplicateAgent as error:
                 self.write(str(error))
                 return []
-        was_live = self.database.agent(agent_id)["stage"] == "live"
         self.database.link_agent_to_quote(agent_id, candidate["span_id"])
-        stage = stage_in(candidate["quote"])
-        if stage and was_live:
-            prompt = (
-                f"You said this agent is live, but this calls it a {stage}. Did it go live later?"
-            )
-            if ask_yes_or_no(self.read, self.write, prompt):
-                self.database.confirm_agent_moved_on(agent_id)
-                self.database.save_answer(agent_id, "stage", "live")
+        if went_live:
+            self.database.confirm_agent_moved_on(agent_id)
+            self.database.save_answer(agent_id, "stage", "live")
         elif stage:
+            if was_live:
+                self.database.set_document_stage(agent_id)
             self.write(f"The document calls it a {stage}, so it is not stored as live.")
         return [("agents", agent_id, created)]
 

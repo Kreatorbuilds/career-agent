@@ -2,7 +2,7 @@
 
 import pytest
 
-from career_agent.safety.claims import supported_by
+from career_agent.safety.claims import amount_supported, supported_by
 
 QUOTE = "• Helped cut late reviews from 1,800 to 600 a quarter, in about 2 years"
 
@@ -56,3 +56,52 @@ def test_units_decimals_and_qualifiers_matter(statement, quote):
 
 def test_part_of_a_plain_quote_is_supported():
     assert supported_by("Led a team of 4", "Led a team of 4 and ran weekly reviews")
+
+
+@pytest.mark.parametrize(
+    ("amount", "quote"),
+    [
+        (6, "Hosted Safety Talks, 6 episodes"),
+        (6, "Hosted 6 sessions, 2024"),
+        (6, "Episodes: 6"),
+        (1200, "Hosted 1,200 sessions"),
+    ],
+)
+def test_amount_with_its_unit_is_supported(amount, quote):
+    assert amount_supported("episodes", amount, quote)
+
+
+@pytest.mark.parametrize(
+    ("amount", "quote"),
+    [
+        (12, "AI Course, 12 hours"),
+        (12.0, "AI Course - 12 hours, 2024"),
+        (1.5, "AI Course (1.5 hrs)"),
+        (12, "AI Course, 12-hour program"),
+    ],
+)
+def test_hours_with_their_unit_are_supported(amount, quote):
+    assert amount_supported("hours", amount, quote)
+
+
+@pytest.mark.parametrize(
+    ("amount", "quote"),
+    [
+        (12, "AI Course 12"),
+        (12, "AI Course, 13 hours"),
+        (2, "AI Course, 1.2 hours"),
+        (12, "AI Course, 12 weeks"),
+        (12, "AI Course, 12 hours per week"),
+        (12, "AI Course, 12 hours/week"),
+        (12, "AI Course, 12 hours a week"),
+        (12, "AI Course, 6 to 12 hours"),
+        (12, "AI Course, 6-12 hours"),
+        (2, "AI Course, 2 hours, 30 minutes"),
+        (2, "AI Course, 2 hours 30"),
+        (12, "AI Course, about 12 hours"),
+        (12, "AI Course, 12 hours planned"),
+        (200, "AI Course, 1,200 hours"),
+    ],
+)
+def test_other_amounts_are_not_supported(amount, quote):
+    assert not amount_supported("hours", amount, quote)

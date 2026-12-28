@@ -1,7 +1,9 @@
 """The owner reviews each suggestion before it becomes a career record."""
 
 import shutil
+import sqlite3
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -228,3 +230,61 @@ def test_back_also_reopens_repeats_of_the_removed_record(owner, database, folder
     owner.run(KIND, OWNER, NO_EXTRA, ("Keep this?", ["yes", "back", "no", "no"]))
     assert database.achievements() == []
     assert database.waiting() == []
+
+
+def test_no_removes_live_even_after_an_earlier_yes(owner, database, folder):
+    agent_id = database.add_agent("Policy Finder")
+    database.save_answer(agent_id, "stage", "live")
+    write(folder, "a.md", "- Ran a pilot of an AI agent that finds policy sections\n")
+    called = ("this agent called", "policy finder")
+    owner.run(KIND, OWNER, NO_EXTRA, KEEP, called, ("Did it go live later?", "yes"))
+    assert database.agent(agent_id)["stage"] == "live"
+    write(folder, "b.md", "- Showed leaders the pilot chatbot during quarterly planning\n")
+    owner.run(KIND, OWNER, NO_EXTRA, KEEP, called, ("Did it go live later?", "no"))
+    assert database.agent(agent_id)["stage"] == "pilot"
+    with pytest.raises(sqlite3.IntegrityError, match="pilot"):
+        database.save_answer(agent_id, "stage", "live")
+
+
+def test_stopping_at_the_last_question_saves_nothing(owner, database, folder):
+    agent_id = database.add_agent("Policy Finder")
+    database.save_answer(agent_id, "stage", "live")
+    write(folder, "a.md", "- Ran a pilot of an AI agent that finds policy sections\n")
+    owner.run(KIND, OWNER, NO_EXTRA, KEEP, ("this agent called", "policy finder"))
+    assert database.evidence("agents", agent_id) == []
+    assert len(database.waiting()) == 1
+
+
+def test_crash_while_saving_leaves_no_half_saved_suggestion(owner, database, folder, monkeypatch):
+    write(folder, "a.md", "- Led a team of 4\n")
+    with monkeypatch.context() as patch:
+        patch.setattr(database, "close_candidate", mock.Mock(side_effect=KeyboardInterrupt))
+        with pytest.raises(KeyboardInterrupt):
+            owner.run(KIND, OWNER, NO_EXTRA, KEEP)
+    assert database.achievements() == []
+    owner.run(KEEP)
+    assert len(database.achievements()) == 1
+
+
+def test_removed_job_is_never_confused_with_a_later_one(owner, database, folder):
+    job = "Experience\nRisk Lead, Example Mutual, 2015 to 2018\n"
+    write(folder, "a.md", job)
+    owner.run(KIND, OWNER, NO_EXTRA, KEEP, DEFAULTS)
+    (removed,) = database.records("roles")
+    database.remove_record("roles", removed["id"])
+    other = database.add_record("roles", {"title": "Chef", "employer": "Sample Cafe"}, said="x")
+
+    write(folder, "b.md", f"{job}- Trained analysts\n")
+    owner.asked.clear()
+    owner.run(KIND, OWNER, NO_EXTRA, KEEP, DEFAULTS)
+    assert sum("Keep this?" in prompt for prompt in owner.asked) == 2
+    (record,) = database.achievements()
+    assert record["role_id"] != other
+    assert database.record("roles", record["role_id"])["employer"] == "Example Mutual"
+    assert database.evidence("roles", other)[0]["quote"] is None
+
+
+def test_back_works_when_a_skill_is_listed_twice(owner, database, folder):
+    write(folder, "a.md", "Skills\nSQL, sql, Python\nProjects\n- Led a team of 4\n")
+    owner.run(KIND, OWNER, NO_EXTRA, ("Press Return", ""), ("Keep this?", ["yes", "back", "yes"]))
+    assert [row["name"] for row in database.records("skills")] == ["SQL", "Python"]

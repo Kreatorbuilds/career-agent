@@ -31,7 +31,7 @@ class AgentRecords(Connection):
         if not clean_name:
             raise ValueError("An agent needs a name.")
         try:
-            with self._connection as connection:
+            with self.saving() as connection:
                 cursor = connection.execute("INSERT INTO agents (name) VALUES (?)", (clean_name,))
         except sqlite3.IntegrityError as error:
             raise DuplicateAgent(f"{clean_name} is already recorded.") from error
@@ -53,7 +53,7 @@ class AgentRecords(Connection):
     def save_answer(self, agent_id: int, field: str, value: str | int | None) -> None:
         """Save an answer. None records that the owner skipped the question."""
         _require_known((field,))
-        with self._connection as connection:
+        with self.saving() as connection:
             statement = f"UPDATE agents SET {field} = ? WHERE id = ?"  # noqa: S608  # nosec B608
             connection.execute(statement, (value, agent_id))
             connection.execute(
@@ -67,7 +67,7 @@ class AgentRecords(Connection):
 
     def clear_answer(self, agent_id: int, field: str) -> None:
         _require_known((field,))
-        with self._connection as connection:
+        with self.saving() as connection:
             statement = f"UPDATE agents SET {field} = NULL WHERE id = ?"  # noqa: S608  # nosec B608
             connection.execute(statement, (agent_id,))
             connection.execute(
@@ -79,7 +79,7 @@ class AgentRecords(Connection):
         _require_known(fields)
         record = json.dumps(self.agent(agent_id))
         cleared = ", ".join(f"{field} = NULL" for field in fields)
-        with self._connection as connection:
+        with self.saving() as connection:
             connection.execute(
                 "INSERT INTO agent_history (agent_id, saved_on, record) VALUES (?, ?, ?)",
                 (agent_id, date.today().isoformat(), record),
@@ -102,7 +102,7 @@ class AgentRecords(Connection):
         return rows[0]["answer"] if rows else None
 
     def save_overall_answer(self, answer: str) -> None:
-        with self._connection as connection:
+        with self.saving() as connection:
             connection.execute(
                 "INSERT OR REPLACE INTO overall_answers (question, answer) VALUES (?, ?)",
                 (OVERALL_KEY, answer),
@@ -114,7 +114,7 @@ class AgentRecords(Connection):
         rows = self._rows("SELECT id FROM check_ins WHERE date = ? AND kind = ?", (today, kind))
         if rows:
             return int(rows[-1]["id"])
-        with self._connection as connection:
+        with self.saving() as connection:
             cursor = connection.execute(
                 "INSERT INTO check_ins (date, kind) VALUES (?, ?)", (today, kind)
             )
@@ -126,7 +126,7 @@ class AgentRecords(Connection):
 
     def add_check_in_answer(self, check_in_id: int, prompt: str, answer: str) -> None:
         transcript = [*self.check_in_transcript(check_in_id), (prompt, answer)]
-        with self._connection as connection:
+        with self.saving() as connection:
             connection.execute(
                 "UPDATE check_ins SET transcript = ? WHERE id = ?",
                 (json.dumps(transcript, ensure_ascii=False), check_in_id),
@@ -137,5 +137,5 @@ class AgentRecords(Connection):
 
     def confirm_agent_moved_on(self, agent_id: int) -> None:
         """The owner says the agent went live after the document was written."""
-        with self._connection as connection:
+        with self.saving() as connection:
             connection.execute("UPDATE agents SET stage_confirmed = 1 WHERE id = ?", (agent_id,))

@@ -46,6 +46,8 @@ _CLAIM_TABLES = {
     "link TEXT, start_date TEXT, end_date TEXT",
     "learning": "course TEXT NOT NULL, provider TEXT, hours REAL, completed_on TEXT, link TEXT",
 }
+# Columns the owner chooses, so a quote is not expected to contain them.
+_CHOSEN = ("role_id", "approved_phrasings", "category", "level", "format")
 _OTHER_TABLES = {
     "source_documents": "name TEXT NOT NULL, path TEXT NOT NULL, kind TEXT NOT NULL, "
     "checked INTEGER NOT NULL CHECK (checked IN (0, 1)), sha256 TEXT NOT NULL UNIQUE, "
@@ -94,6 +96,8 @@ def _claim_table(name: str, columns: str) -> str:
     confidentiality TEXT NOT NULL DEFAULT 'generalize'
         CHECK (confidentiality IN ('public', 'generalize', 'confidential'))"""
     created = _table(name, f"{columns}, {labels}")
+    facts = [column.split()[0] for column in columns.split(", ")]
+    changed = " OR ".join(f"NEW.{fact} IS NOT OLD.{fact}" for fact in facts if fact not in _CHOSEN)
     return f"""{created}
 CREATE TRIGGER {name}_new_label BEFORE INSERT ON {name} WHEN NEW.claim_label = 'VERIFIED'
 BEGIN SELECT RAISE(ABORT, 'VERIFIED needs a document quote'); END;
@@ -106,9 +110,16 @@ WHEN NEW.claim_label = 'VERIFIED' AND NOT EXISTS (
       AND e.relation = 'supports' AND d.checked
 )
 BEGIN SELECT RAISE(ABORT, 'VERIFIED needs a document quote'); END;
+CREATE TRIGGER {name}_facts BEFORE UPDATE ON {name}
+WHEN NEW.claim_label = 'VERIFIED' AND ({changed})
+BEGIN SELECT RAISE(ABORT, 'A changed record must be checked again'); END;
 """  # noqa: S608  # nosec B608
 
 
+_QUOTES_FIXED = """
+CREATE TRIGGER evidence_spans_fixed BEFORE UPDATE OF quote, document_id ON evidence_spans
+BEGIN SELECT RAISE(ABORT, 'A saved quote cannot change'); END;
+"""
 _AGENT_CHANGES = f"""
 ALTER TABLE agents ADD COLUMN created_at TEXT;
 ALTER TABLE agents ADD COLUMN updated_at TEXT;
@@ -138,6 +149,7 @@ _SECOND = "".join(
             "CHECK ((span_id IS NULL) != (statement_id IS NULL))",
         ),
         *(_claim_table(name, columns) for name, columns in _CLAIM_TABLES.items()),
+        _QUOTES_FIXED,
         _AGENT_CHANGES,
     )
 )

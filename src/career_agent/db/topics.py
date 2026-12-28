@@ -1,16 +1,18 @@
 """Answers to the general interview questions, and the confidential names list."""
 
+import json
 import re
 import unicodedata
+from collections.abc import Iterator
 
 from career_agent.db.connection import Connection, Record
 
 TERM_KINDS = ("project", "system", "client")
 # Every place that can hold text about the owner's work.
-_PLACES = (
+PLACES = (
     "source_documents", "evidence_spans", "owner_statements", "roles", "achievements", "skills",
     "education", "certifications", "trainings_delivered", "learning", "agents", "overall_answers",
-    "answers", "check_ins",
+    "answers", "check_ins", "candidates", "record_history", "answer_history", "agent_history",
 )  # fmt: skip
 
 
@@ -24,6 +26,25 @@ def _plain(text: str) -> str:
     return unicodedata.normalize("NFKC", text)
 
 
+def _texts(value: object) -> Iterator[str]:
+    """Read saved lists and earlier versions as text, because JSON hides quotes and line breaks."""
+    if isinstance(value, str):
+        yield _plain(value)
+    for item in value.values() if isinstance(value, dict) else ():
+        yield from _texts(item)
+    for item in value if isinstance(value, list) else ():
+        yield from _texts(item)
+
+
+def _decoded(value: str) -> object:
+    if not value.startswith(("[", "{")):
+        return value
+    try:
+        return json.loads(value)
+    except ValueError:
+        return value
+
+
 class TopicRecords(Connection):
     def topic_answers(self) -> dict[str, str | None]:
         """Return each answered question. None means the owner skipped it."""
@@ -35,7 +56,7 @@ class TopicRecords(Connection):
     def save_topic_answer(self, question: str, topic: str, answer: str | int | None) -> None:
         """Save the answer as the owner's statement. Earlier answers are kept in the history."""
         text = None if answer is None else str(answer)
-        with self._connection as connection:
+        with self.saving() as connection:
             connection.execute(
                 "INSERT INTO answer_history (question, answer) "
                 "SELECT question, answer FROM answers WHERE question = ?",
@@ -55,14 +76,14 @@ class TopicRecords(Connection):
             )
 
     def clear_topic_answer(self, question: str) -> None:
-        with self._connection as connection:
+        with self.saving() as connection:
             connection.execute("DELETE FROM answers WHERE question = ?", (question,))
 
     def add_term(self, term: str, kind: str, replacement: str | None = None) -> None:
         name = _plain(term).strip()
         if not re.search(r"\w", name):
             raise ValueError("Please enter a name.")
-        with self._connection as connection:
+        with self.saving() as connection:
             connection.execute(
                 "INSERT INTO confidential_terms (term, kind, replacement) VALUES (?, ?, ?) "
                 "ON CONFLICT (term) DO UPDATE SET kind = excluded.kind, "
@@ -80,10 +101,10 @@ class TopicRecords(Connection):
             return []
         return [
             {"term": term, "place": place, "id": row.get("id"), "field": field}
-            for place in _PLACES
+            for place in PLACES
             for row in self._rows(f"SELECT * FROM {place}")  # noqa: S608  # nosec B608
             for field, value in row.items()
             if isinstance(value, str)
             for term, pattern in patterns
-            if pattern.search(_plain(value))
+            if any(pattern.search(text) for text in _texts(_decoded(value)))
         ]

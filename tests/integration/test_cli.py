@@ -118,3 +118,16 @@ def test_each_choice_is_on_its_own_line(monkeypatch, capsys):
     cli.main(["import", "--practice"])
     shown = capsys.readouterr().out
     assert "What is this document?\n1. resume\n2. cover letter\n3. certificate\n" in shown
+
+
+def test_documents_folder_that_is_a_link_is_refused(tmp_path, monkeypatch, capsys):
+    volume, elsewhere = tmp_path / "volume", tmp_path / "elsewhere"
+    volume.mkdir()
+    elsewhere.mkdir()
+    (volume / "documents").symlink_to(elsewhere)
+    monkeypatch.setattr(cli, "_in_owner_terminal", lambda: True)
+    monkeypatch.setattr(cli, "data_dir", lambda: volume)
+    monkeypatch.setattr(cli, "private_database_path", lambda folder: folder / "synthetic.db")
+    assert cli.main(["status"]) == 1
+    assert "link" in capsys.readouterr().err
+    assert not (volume / "synthetic.db").exists()

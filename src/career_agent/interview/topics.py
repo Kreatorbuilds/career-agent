@@ -96,8 +96,8 @@ TOPICS = (
           term_kind="system"),
         Q("client_names", "Which client names are confidential?", AnswerKind.LIST,
           term_kind="client"),
-        Q("internal_employers", "Which employers count as internal? The agent never applies to "
-          "these.", AnswerKind.LIST),
+        Q("internal_employers", "Which employers count as internal? You apply to these yourself.",
+          AnswerKind.LIST),
         Q("never_contact", "Who must never be contacted?", AnswerKind.LIST),
     )),
 )  # fmt: skip

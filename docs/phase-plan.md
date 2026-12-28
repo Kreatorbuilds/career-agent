@@ -49,7 +49,7 @@ The owner approved this plan on 2026-12-27. Choices made are in `decisions/0006`
 | 1.5 | Find every place a confidential name appears | Built |
 | 1.6 | The other six interview question groups | Built |
 | 1.7 | Weekly, monthly, and quarterly check-ins | Built |
-| 1.8 | `career` command with add and edit, guides, full checks, outside review, and owner approval | Outside review and approval to do |
+| 1.8 | `career` command with add and edit, guides, full checks, outside review, and owner approval | Outside review done on 2026-12-28, with 11 fixes. Approval to do |
 
 ### Before real data
 The owner turns on FileVault, creates the encrypted volume, and downloads documents straight onto it.
@@ -62,6 +62,8 @@ From the Phase 0 review:
 - Save the weekly cap in the database, and work out the week in code from the owner's time zone.
 - Check each employer against the private internal list when a role is queued and again before
   submission. Stop if the list is empty.
+- Fill that list from the interview answer about internal employers, and test it from the answer to the
+  refusal. The Phase 1 outside review raised this.
 - Before the first external action, make kill switch changes safe when two happen at once, and keep
   a copy of the newest audit log hash and row count outside the database.
 

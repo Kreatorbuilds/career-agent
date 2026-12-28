@@ -3,12 +3,14 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import astuple, dataclass
 
-from career_agent.dates import dates_in
+from career_agent.dates import dates_fit
 from career_agent.db.connection import Connection, Record
 from career_agent.safety.claims import (
     STATED,
+    UNITS,
     VERIFIED,
     MissingEvidence,
+    amount_supported,
     stage_in,
     supported_by,
 )
@@ -54,11 +56,17 @@ def check_known(table: str, fields: Iterable[str] = ()) -> None:
         raise ValueError(f"Unknown table or field for {table}")
 
 
-def _proves(quote: str, values: Values) -> bool:
-    return all(
-        str(value) in dates_in(quote) if field in DATE_FIELDS else supported_by(str(value), quote)
+def _shows(quote: str, field: str, value: object) -> bool:
+    if field in UNITS and isinstance(value, int | float):
+        return amount_supported(field, value, quote)
+    return supported_by(str(value), quote)
+
+
+def _proves(table: str, quote: str, values: Values) -> bool:
+    return dates_fit(table, values, quote) and all(
+        _shows(quote, field, value)
         for field, value in values.items()
-        if value is not None and field not in NOT_CLAIMS
+        if value is not None and field not in NOT_CLAIMS | DATE_FIELDS
     )
 
 
@@ -77,7 +85,7 @@ class CareerRecords(Connection):
 
         Each suggestion is a line's position, a kind, and text. The same file is saved only once.
         """
-        with self._connection as connection:
+        with self.saving() as connection:
             known = connection.execute(
                 "SELECT id FROM source_documents WHERE sha256 = ?", (document.sha256,)
             ).fetchone()
@@ -132,7 +140,7 @@ class CareerRecords(Connection):
         names = ", ".join(values)
         marks = ", ".join("?" for _ in values)
         statement = f"INSERT INTO {table} ({names}) VALUES ({marks})"  # noqa: S608  # nosec B608
-        with self._connection as connection:
+        with self.saving() as connection:
             record_id = int(connection.execute(statement, tuple(values.values())).lastrowid or 0)
             self._attach(table, record_id, values, span_id, said)
         return record_id
@@ -141,7 +149,7 @@ class CareerRecords(Connection):
         """Attach another quote. It may raise the label from STATED to VERIFIED."""
         record = self.record(table, record_id)
         values = {field: record[field] for field in FIELDS[table]}
-        with self._connection:
+        with self.saving():
             self._attach(table, record_id, values, span_id, None)
 
     def _attach(
@@ -168,7 +176,7 @@ class CareerRecords(Connection):
             (table, record_id),
         ):
             span = self.span(row["span_id"])
-            proven = bool(span["checked"]) and _proves(span["quote"], values)
+            proven = bool(span["checked"]) and _proves(table, span["quote"], values)
             relation = "supports" if proven else "suggested"
             run("UPDATE claim_evidence SET relation = ? WHERE id = ?", (relation, row["id"]))
             verified = verified or proven
@@ -239,7 +247,7 @@ class CareerRecords(Connection):
         An agent already saved as live goes back to the document's stage until the owner confirms.
         """
         stage = stage_in(self.span(span_id)["quote"])
-        with self._connection as connection:
+        with self.saving() as connection:
             self._link("agents", agent_id, "suggested", span_id=span_id)
             if stage:
                 connection.execute(
@@ -248,3 +256,11 @@ class CareerRecords(Connection):
                     "WHERE id = ?",
                     (stage, stage, agent_id),
                 )
+
+    def set_document_stage(self, agent_id: int) -> None:
+        """The owner says the agent did not go live, so any earlier confirmation ends."""
+        with self.saving() as connection:
+            connection.execute(
+                "UPDATE agents SET stage_confirmed = 0, stage = document_stage WHERE id = ?",
+                (agent_id,),
+            )
