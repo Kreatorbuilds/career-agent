@@ -24,7 +24,11 @@ be proof.
 10. Everything about one suggestion is saved together. Stopping partway saves none of it, and the next
     import asks again.
 
-Items 9 and 10 came from the outside review on 2026-12-28.
+11. The document reader is confined with `sandbox-exec`, which is built into macOS. An import is refused
+    if the confinement cannot be shown to work. Apple marks the tool as deprecated, but the
+    replacement needs a signed Mac app. Review this choice at each macOS upgrade.
+
+Items 9 to 11 came from the outside review on 2026-12-28.
 
 ## Differences from the handoff
 

@@ -1,24 +1,26 @@
 """Find documents and read them safely.
 
-A separate process reads each file, with a time limit. Its reply is checked before use.
+A separate, confined process reads each file, with limits. Its reply is checked before use.
 """
 
 import hashlib
+import json
 import os
 import stat
-import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from career_agent.ingest.extract import MAX_CHARACTERS, MAX_PAGES, MAX_UNPACKED_BYTES, READERS
+from career_agent.ingest.reader import ReaderStopped, run_reader
 
-__all__ = ["MAX_PAGES", "MAX_UNPACKED_BYTES", "DocumentRefused", "find_documents", "read_document"]
+__all__ = [
+    "MAX_PAGES", "MAX_UNPACKED_BYTES", "DocumentRefused", "find_documents", "protection_problem",
+    "read_document",
+]  # fmt: skip
 
 MAX_BYTES = 10_000_000
-TIMEOUT_SECONDS = 30
 _PASSWORD_PROTECTED = b"\xd0\xcf\x11\xe0"  # how Word stores a file that has a password
 _STARTS_WITH = {".pdf": b"%PDF-", ".docx": b"PK\x03\x04"}
 
@@ -86,24 +88,37 @@ def _check_type(content: bytes, suffix: str) -> None:
         raise DocumentRefused(f"its content does not match its {suffix} name")
 
 
-def _run_reader(content: bytes, suffix: str) -> _Reply:
+def protection_problem(folder: Path) -> str | None:
+    """Try to reach private things from a confined reader. Return None only if all are blocked."""
+    arguments = ["career_agent.ingest.probe", str(folder), str(Path.home())]
     try:
-        result = subprocess.run(  # noqa: S603
-            [sys.executable, "-I", "-m", "career_agent.ingest.extract", suffix],
-            input=content, capture_output=True, check=True, timeout=TIMEOUT_SECONDS, env={},
-        )  # fmt: skip
-        return _Reply.model_validate_json(result.stdout)
-    except subprocess.TimeoutExpired:
-        raise DocumentRefused("it took too long to read") from None
-    except (OSError, subprocess.SubprocessError, ValidationError):
+        reached = json.loads(run_reader(arguments, b"", confined=True))
+    except ReaderStopped as error:
+        return str(error)
+    except ValueError:
+        return "the check gave no clear answer"
+    if reached == []:
+        return None
+    names = reached if isinstance(reached, list) else ["unknown"]
+    return f"the reader could still reach: {', '.join(map(str, names))}"
+
+
+def _run_reader(content: bytes, suffix: str, *, confined: bool) -> _Reply:
+    arguments = ["career_agent.ingest.extract", suffix]
+    try:
+        return _Reply.model_validate_json(run_reader(arguments, content, confined=confined))
+    except ReaderStopped as error:
+        raise DocumentRefused(str(error)) from None
+    except ValidationError:
         raise DocumentRefused("it could not be read") from None
 
 
-def read_document(path: Path) -> ReadResult:
+def read_document(path: Path, *, confined: bool = True) -> ReadResult:
+    """Only practice and tests, which use made-up files, may read a file unconfined."""
     suffix = path.suffix.lower()
     content = _read_bytes(path)
     _check_type(content, suffix)
-    reply = _run_reader(content, suffix)
+    reply = _run_reader(content, suffix, confined=confined)
     if reply.refused or not reply.lines:
         raise DocumentRefused(reply.refused or "it could not be read")
     return ReadResult(hashlib.sha256(content).hexdigest(), suffix, reply.lines)

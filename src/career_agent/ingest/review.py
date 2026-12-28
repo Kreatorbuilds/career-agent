@@ -8,7 +8,12 @@ from career_agent.db.connection import Record
 from career_agent.db.database import Database
 from career_agent.db.suggestions import Saved
 from career_agent.ingest.candidates import DOCUMENT_KINDS, find_candidates, plain
-from career_agent.ingest.documents import DocumentRefused, find_documents, read_document
+from career_agent.ingest.documents import (
+    DocumentRefused,
+    find_documents,
+    protection_problem,
+    read_document,
+)
 from career_agent.ingest.extract import clean
 from career_agent.ingest.guess import guess
 from career_agent.interview.ask import (
@@ -33,8 +38,9 @@ TABLES = {
 
 
 class Importer:
-    def __init__(self, database: Database, read: Read, write: Write):
+    def __init__(self, database: Database, read: Read, write: Write, *, confined: bool = True):
         self.database, self.read, self.write = database, read, write
+        self.confined = confined
 
     # Step 1: read each new file and find suggestions.
 
@@ -42,6 +48,13 @@ class Importer:
         files = find_documents(folder) if folder.is_dir() else []
         if not files:
             self.write(f"No documents found in {folder}.")
+            return
+        if self.confined and (problem := protection_problem(folder)):
+            self.write(
+                f"No files were read, because the document reader is not protected: {problem}.\n"
+                "Run scripts/check_document_reader to see more."
+            )
+            return
         known = {row["sha256"] for row in self.database.documents()}
         for path in files:
             known = known | self._add_file(folder, path, known)
@@ -49,7 +62,7 @@ class Importer:
     def _add_file(self, folder: Path, path: Path, known: set[str]) -> set[str]:
         name = clean(str(path.relative_to(folder)))
         try:
-            result = read_document(path)
+            result = read_document(path, confined=self.confined)
         except DocumentRefused as error:
             self.write(f"{name} was not imported: {error}.")
             return set()
@@ -241,8 +254,10 @@ def _split_skills(text: str) -> list[str]:
     return [text]
 
 
-def run_import(database: Database, folder: Path, read: Read, write: Write) -> None:
-    importer = Importer(database, read, write)
+def run_import(
+    database: Database, folder: Path, read: Read, write: Write, *, confined: bool = True
+) -> None:
+    importer = Importer(database, read, write, confined=confined)
 
     def conversation() -> None:
         importer.check_earlier_documents()

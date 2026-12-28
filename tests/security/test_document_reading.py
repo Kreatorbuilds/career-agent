@@ -1,15 +1,18 @@
 """Documents are untrusted. Reading one never runs, follows, or trusts anything inside it."""
 
 import io
-import subprocess
 import zipfile
 
 import pypdf
 import pytest
 
 from career_agent.ingest import documents
-from career_agent.ingest.documents import DocumentRefused, read_document
+from career_agent.ingest.documents import DocumentRefused
 from tests.documents import pdf_file, word_file
+
+
+def read_document(path):
+    return documents.read_document(path, confined=False)
 
 
 @pytest.fixture
@@ -98,19 +101,9 @@ def test_link_to_another_file_is_refused(save, tmp_path):
         read_document(link)
 
 
-def test_slow_file_is_stopped(save, monkeypatch):
-    def slow(*_args, **_options):
-        raise subprocess.TimeoutExpired("reader", 1)
-
-    monkeypatch.setattr(documents.subprocess, "run", slow)
-    with pytest.raises(DocumentRefused, match="too long"):
-        read_document(save("a.txt", "Led a team"))
-
-
 @pytest.mark.parametrize("reply", [b"", b"[]", b'{"lines": [{"quote": 1}]}', b'{"lines": []}'])
 def test_unexpected_reader_reply_is_refused(save, monkeypatch, reply):
-    result = subprocess.CompletedProcess("reader", 0, reply, b"")
-    monkeypatch.setattr(documents.subprocess, "run", lambda *_a, **_k: result)
+    monkeypatch.setattr(documents, "run_reader", lambda *_a, **_k: reply)
     with pytest.raises(DocumentRefused):
         read_document(save("a.txt", "Led a team"))
 

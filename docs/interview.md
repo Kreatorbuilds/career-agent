@@ -22,7 +22,14 @@ Practice uses made-up documents, and nothing is saved:
    `volume-setup.md`.
 2. Save your documents in the volume's `documents` folder. Download them straight there. The first
    run creates the folder if it is missing.
-3. Run any of these:
+3. Before your first import, and after each macOS upgrade, check that the document reader is confined.
+   Every line should end in True:
+
+```bash
+~/dev/career-agent/scripts/check_document_reader
+```
+
+4. Run any of these:
 
 | Command | What it does |
 |---|---|
@@ -34,7 +41,7 @@ Practice uses made-up documents, and nothing is saved:
 | `scripts/career edit` | Corrects or removes something you saved |
 | `scripts/career status` | Counts your records and shows where confidential names appear |
 
-4. Close the Terminal window afterward, because it still shows your answers. Eject the volume.
+5. Close the Terminal window afterward, because it still shows your answers. Eject the volume.
 
 Each answer is saved at once. Type `skip` to leave a gap, `back` to redo the last one, or `stop` to
 finish later.

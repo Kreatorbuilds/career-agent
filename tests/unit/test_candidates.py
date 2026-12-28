@@ -12,7 +12,7 @@ SAMPLES = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic" / "docu
 
 
 def found(name, kind):
-    lines = read_document(SAMPLES / name).lines
+    lines = read_document(SAMPLES / name, confined=False).lines
     return [(item.kind, item.text) for item in find_candidates(kind, lines)]
 
 

@@ -46,7 +46,7 @@ class Owner:
                         return answers[0]
             return "stop"
 
-        run_import(self.database, self.folder, read, self.written.append)
+        run_import(self.database, self.folder, read, self.written.append, confined=False)
         return "\n".join(self.written)
 
 

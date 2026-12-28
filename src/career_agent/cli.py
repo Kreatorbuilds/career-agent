@@ -134,7 +134,12 @@ def check_in(kind: CheckInKind, practice: Practice = False) -> None:
 @app.command("import")
 def import_documents(practice: Practice = False) -> None:
     """Import files from the documents folder on the private volume, and review them."""
-    _run(lambda database, documents: run_import(database, documents, _read, typer.echo), practice)
+
+    def program(database: Database, documents: Path) -> None:
+        # Practice reads only the made-up files that come with the project.
+        run_import(database, documents, _read, typer.echo, confined=not practice)
+
+    _run(program, practice)
 
 
 def _add_practice_records(database: Database) -> None:
