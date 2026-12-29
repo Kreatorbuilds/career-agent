@@ -21,13 +21,20 @@ class SuggestionRecords(CareerRecords):
     def waiting(self) -> list[Record]:
         return self._rows(f"{_SELECT} WHERE c.status = 'waiting' ORDER BY c.span_id, c.id")
 
-    def close_candidate(self, candidate_id: int, saved: Iterable[Saved]) -> None:
+    def close_candidate(
+        self, candidate_id: int, saved: Iterable[Saved], *, repeat_of: int | None = None
+    ) -> None:
         """Mark a suggestion as accepted, or as skipped when nothing was saved."""
         records = list(saved)
         with self.saving() as connection:
             connection.execute(
-                "UPDATE candidates SET status = ?, records = ? WHERE id = ?",
-                ("accepted" if records else "skipped", json.dumps(records), candidate_id),
+                "UPDATE candidates SET status = ?, records = ?, repeat_of = ? WHERE id = ?",
+                (
+                    "accepted" if records else "skipped",
+                    json.dumps(records),
+                    repeat_of,
+                    candidate_id,
+                ),
             )
 
     def role_for(self, candidate: Record) -> int | None:
@@ -46,10 +53,14 @@ class SuggestionRecords(CareerRecords):
         return bool(self._rows("SELECT 1 FROM agents WHERE id = ?", (record_id,)))
 
     def repeat_earlier_decision(self, candidate: Record) -> bool:
-        """Apply the owner's decision on the same words in the same job. False means ask."""
+        """Apply the owner's decision on the same words in the same job. False means ask.
+
+        A decision no longer counts if the owner has edited the record since.
+        """
         role_id = self.role_for(candidate)
         for earlier in self._rows(
-            f"{_SELECT} WHERE c.kind = ? AND c.status != 'waiting' ORDER BY c.id",
+            f"{_SELECT} WHERE c.kind = ? AND c.status != 'waiting' "
+            "AND NOT c.outdated ORDER BY c.id",
             (candidate["kind"],),
         ):
             if words(earlier["text"]) != words(candidate["text"]):
@@ -63,7 +74,9 @@ class SuggestionRecords(CareerRecords):
                 for table, record_id in saved:
                     self._repeat(table, record_id, candidate["span_id"])
                 self.close_candidate(
-                    candidate["id"], [(table, record_id, False) for table, record_id in saved]
+                    candidate["id"],
+                    [(table, record_id, False) for table, record_id in saved],
+                    repeat_of=earlier["id"],
                 )
             return True
         return False
@@ -75,30 +88,41 @@ class SuggestionRecords(CareerRecords):
             self.add_evidence(table, record_id, span_id)
 
     def reopen_candidate(self, candidate_id: int) -> None:
-        """Undo a decision, and remove what it added."""
+        """Undo a decision, what it added, and every decision that relied on it."""
         (row,) = self._rows("SELECT * FROM candidates WHERE id = ?", (candidate_id,))
-        records = json.loads(row["records"])
         with self.saving():
             self._set_waiting(candidate_id)
-            for table, record_id, created in records:
+            for copy in self._rows("SELECT id FROM candidates WHERE repeat_of = ?", (row["id"],)):
+                self.reopen_candidate(copy["id"])
+            for table, record_id, created in json.loads(row["records"]):
                 if record_id is None:
                     continue
                 if created:
-                    self._reopen_repeats(table, record_id)
+                    for other in self._candidates_with(table, record_id):
+                        self.reopen_candidate(other)
                     self._delete_record(table, record_id)
                 else:
                     self._unlink(table, record_id, row["span_id"])
 
     def _set_waiting(self, candidate_id: int) -> None:
         self._connection.execute(
-            "UPDATE candidates SET status = 'waiting', records = '[]' WHERE id = ?",
+            "UPDATE candidates SET status = 'waiting', records = '[]', repeat_of = NULL, "
+            "outdated = 0 WHERE id = ?",
             (candidate_id,),
         )
 
-    def _reopen_repeats(self, table: str, record_id: int) -> None:
-        for row in self._rows("SELECT id, records FROM candidates WHERE status = 'accepted'"):
-            if any(saved[:2] == [table, record_id] for saved in json.loads(row["records"])):
-                self._set_waiting(row["id"])
+    def _candidates_with(self, table: str, record_id: int) -> list[int]:
+        return [
+            row["id"]
+            for row in self._rows("SELECT id, records FROM candidates WHERE status = 'accepted'")
+            if any(saved[:2] == [table, record_id] for saved in json.loads(row["records"]))
+        ]
+
+    def _mark_outdated(self, table: str, record_id: int) -> None:
+        for candidate_id in self._candidates_with(table, record_id):
+            self._connection.execute(
+                "UPDATE candidates SET outdated = 1 WHERE id = ?", (candidate_id,)
+            )
 
     def _unlink(self, table: str, record_id: int, span_id: int) -> None:
         self._connection.execute(

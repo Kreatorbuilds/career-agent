@@ -35,9 +35,15 @@ def _run_program() -> None:
     os.waitpid(os.posix_spawn("/usr/bin/true", ["true"], {}), 0)
 
 
-def not_blocked(folder: Path, home: Path) -> list[str]:
+def _open(file: Path) -> None:
+    os.close(os.open(file, os.O_RDONLY))
+
+
+def not_blocked(file: Path, folder: Path, home: Path) -> list[str]:
+    """The file is one that the owner can open, so only the confinement can refuse it."""
     attempts: tuple[tuple[str, Callable[[], object]], ...] = (
-        ("private files", lambda: list(folder.iterdir())),
+        ("private files", lambda: _open(file)),
+        ("private folders", lambda: list(folder.iterdir())),
         ("your home folder", lambda: list(home.iterdir())),
         ("saving files", lambda: _save(folder)),
         ("the internet", _connect),
@@ -47,4 +53,4 @@ def not_blocked(folder: Path, home: Path) -> list[str]:
 
 
 if __name__ == "__main__":
-    sys.stdout.write(json.dumps(not_blocked(Path(sys.argv[1]), Path(sys.argv[2]))))
+    sys.stdout.write(json.dumps(not_blocked(*map(Path, sys.argv[1:4]))))

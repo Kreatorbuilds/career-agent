@@ -58,13 +58,13 @@ FORMS = {
     "learning": (
         Field("course", "Course name?", required=True),
         Field("provider", "Provider?"),
-        Field("hours", "How many hours?", AnswerKind.NUMBER),
+        Field("hours", "How many hours?", AnswerKind.HOURS),
         Field("completed_on", "Completion date, such as 2025-03?", AnswerKind.DATE),
         _LINK,
     ),
 }
 
-Values = dict[str, str | int | None]
+Values = dict[str, str | int | float | None]
 # What the owner calls each kind of record.
 RECORD_NAMES = {
     "achievement": "achievements",
@@ -82,8 +82,8 @@ MEANING = {
 
 
 def _ask_field(
-    read: Read, write: Write, field: Field, default: str | int | None
-) -> str | int | None:
+    read: Read, write: Write, field: Field, default: str | int | float | None
+) -> str | int | float | None:
     prompt = full_prompt(field)
     if default is not None:
         prompt += f" [{default}] Press Return to accept."

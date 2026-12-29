@@ -53,7 +53,9 @@ class TopicRecords(Connection):
             for row in self._rows("SELECT question, answer FROM answers")
         }
 
-    def save_topic_answer(self, question: str, topic: str, answer: str | int | None) -> None:
+    def save_topic_answer(
+        self, question: str, topic: str, answer: str | int | float | None
+    ) -> None:
         """Save the answer as the owner's statement. Earlier answers are kept in the history."""
         text = None if answer is None else str(answer)
         with self.saving() as connection:
@@ -82,7 +84,7 @@ class TopicRecords(Connection):
     def add_term(self, term: str, kind: str, replacement: str | None = None) -> None:
         name = _plain(term).strip()
         if not re.search(r"\w", name):
-            raise ValueError("Please enter a name.")
+            raise ValueError("Each name needs a letter or number. Nothing was saved, so try again.")
         with self.saving() as connection:
             connection.execute(
                 "INSERT INTO confidential_terms (term, kind, replacement) VALUES (?, ?, ?) "

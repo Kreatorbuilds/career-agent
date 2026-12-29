@@ -1,6 +1,7 @@
 """Documents are untrusted. Reading one never runs, follows, or trusts anything inside it."""
 
 import io
+import json
 import zipfile
 
 import pypdf
@@ -111,3 +112,18 @@ def test_unexpected_reader_reply_is_refused(save, monkeypatch, reply):
 def test_control_characters_cannot_reach_the_terminal(save):
     (line,) = read_document(save("a.txt", "Led\x1b[2J a \u202eteam")).lines
     assert line.quote == "Led[2J a team"
+
+
+@pytest.mark.parametrize("bad", ["\x1b]0;x\x07", "\u202e", "\u061c"])
+@pytest.mark.parametrize("place", ["quote", "location", "refused"])
+def test_tampered_reader_cannot_send_terminal_codes(save, monkeypatch, bad, place):
+    """The reader cleans its own text, but a tampered one would not."""
+    line = {"quote": "Led a team", "location": "line 1", "item": False}
+    if place == "refused":
+        reply = {"refused": f"x{bad}"}
+    else:
+        reply = {"lines": [{**line, place: f"x{bad}"}]}
+    monkeypatch.setattr(documents, "run_reader", lambda *_a, **_k: json.dumps(reply).encode())
+    with pytest.raises(DocumentRefused) as error:
+        read_document(save("a.txt", "Led a team"))
+    assert str(error.value) == "it could not be read"

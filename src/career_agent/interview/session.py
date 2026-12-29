@@ -44,7 +44,12 @@ def _previous_step(step: Step, answered: list[Step]) -> Step | None:
 
 
 def _save_agent_answer(
-    database: Database, agent_id: int, step: Step, answer: str | int, read: Read, write: Write
+    database: Database,
+    agent_id: int,
+    step: Step,
+    answer: str | int | float,
+    read: Read,
+    write: Write,
 ) -> None:
     """Ask before a pilot named in a document is recorded as live."""
     agent = database.agent(agent_id)

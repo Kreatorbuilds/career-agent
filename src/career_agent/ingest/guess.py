@@ -3,11 +3,18 @@
 import re
 
 from career_agent.dates import DATE, RANGE, as_iso, date_range
+from career_agent.interview.ask import whole_or_part
 from career_agent.interview.forms import TRAINING_FORMATS, Values
 
 _LINK = re.compile(r"https?://[^\s)>\]]+")
-_EPISODES = re.compile(r"\b(\d{1,4}) (?:episodes?|sessions?|videos?|parts?)\b", re.IGNORECASE)
-_HOURS = re.compile(r"\b(\d{1,4}) hours?\b", re.IGNORECASE)
+# Not partway through a number, a fraction, or a range.
+_START = r"(?<![\w.,/$<>~+\u2044\u2212\u2013\u2014-])"
+_EPISODES = re.compile(
+    rf"{_START}(\d{{1,4}}) (?:episodes?|sessions?|videos?|parts?)\b", re.IGNORECASE
+)
+_HOURS = re.compile(
+    rf"{_START}(\d{{1,3}}(?:,\d{{3}})+|\d{{1,4}}(?:\.\d+)?) (?:hours?|hrs?)\b", re.IGNORECASE
+)
 _SEPARATORS = (r"\s*[|\u2022\u00b7\t]\s*", r"\s+[\u2013\u2014-]\s+", r"\s+at\s+", r"\s*,\s+")
 _PATTERNS = {
     "roles": ("title", "employer"), "education": ("name", "issuer"),
@@ -56,7 +63,7 @@ def guess(table: str, text: str) -> Values:
     if link := _LINK.search(text):
         values = {**values, "link": link[0]}
     if table == "learning" and (hours := _HOURS.search(text)):
-        values = {**values, "hours": int(hours[1])}
+        values = {**values, "hours": whole_or_part(hours[1].replace(",", ""))}
     if table == "trainings_delivered":
         known = [name for name in TRAINING_FORMATS if name.lower() in text.lower()]
         episodes = _EPISODES.search(text)

@@ -20,7 +20,7 @@ FULL_LINE = 60  # a line this long has probably wrapped
 MARKER = re.compile(r"^\s*(?:[\u2022\u25cf\u25aa\u25e6\u2023\u00b7*\u2013\u2014-]|\d{1,2}[.)])\s+")
 # Characters that could change what Terminal shows, apart from tab and line breaks.
 _CONTROL = re.compile(
-    r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]"
+    r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]"
 )
 
 
@@ -33,6 +33,10 @@ class Extracted:
     quote: str
     location: str
     item: bool
+
+
+def is_clean(text: str) -> bool:
+    return not _CONTROL.search(text)
 
 
 def clean(text: str) -> str:

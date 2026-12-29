@@ -112,10 +112,11 @@ def find_topic(name: str) -> Topic:
 
 def _save(database: Database, topic: Topic, question: TopicQuestion, text: str) -> str:
     answer = parse_answer(question, text)
-    database.save_topic_answer(question.key, topic.title, answer)
-    if question.term_kind:
-        for name in json.loads(str(answer)):
-            database.add_term(name, question.term_kind)
+    with database.saving():  # an answer never counts unless every name in it is protected
+        database.save_topic_answer(question.key, topic.title, answer)
+        if question.term_kind:
+            for name in json.loads(str(answer)):
+                database.add_term(name, question.term_kind)
     return shown(answer)
 
 

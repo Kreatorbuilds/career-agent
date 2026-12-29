@@ -10,16 +10,17 @@ from pathlib import Path
 TOOL = Path("/usr/bin/sandbox-exec")
 # Later rules win. The base rules from macOS let a program start, and the last lines close the gaps
 # they leave: system services, the system log, and crash files, which could hold document text.
+# macOS logs each blocked attempt with its file name, which could also hold text, so that is off.
 _RULES = """(version 1)
-(deny default)
+(deny default (with no-log))
 (import "system.sb")
 (allow file-read-metadata)
 (allow process-exec* (literal (param "PYTHON")))
 (allow file-read* file-map-executable
     (subpath (param "BASE")) (subpath (param "PACKAGES")) (subpath (param "CODE")))
-(deny network*)
-(deny mach-lookup)
-(deny file-write* (require-not (literal "/dev/null")))
+(deny network* (with no-log))
+(deny mach-lookup (with no-log))
+(deny file-write* (require-not (literal "/dev/null")) (with no-log))
 """
 
 

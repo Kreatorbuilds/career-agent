@@ -7,12 +7,21 @@ import hashlib
 import json
 import os
 import stat
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
-from career_agent.ingest.extract import MAX_CHARACTERS, MAX_PAGES, MAX_UNPACKED_BYTES, READERS
+from career_agent.ingest.extract import (
+    MAX_CHARACTERS,
+    MAX_PAGES,
+    MAX_UNPACKED_BYTES,
+    READERS,
+    clean,
+    is_clean,
+)
 from career_agent.ingest.reader import ReaderStopped, run_reader
 
 __all__ = [
@@ -29,11 +38,21 @@ class DocumentRefused(Exception):
     """The file cannot be imported."""
 
 
+def _safe_to_show(text: str) -> str:
+    """The reader cleans its text. If any is not clean, the reader cannot be trusted."""
+    if not is_clean(text):
+        raise ValueError("control characters")
+    return text
+
+
+SafeText = Annotated[str, AfterValidator(_safe_to_show)]
+
+
 class ReadLine(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
 
-    quote: str = Field(min_length=1, max_length=MAX_CHARACTERS)
-    location: str = Field(min_length=1, max_length=100)
+    quote: SafeText = Field(min_length=1, max_length=MAX_CHARACTERS)
+    location: SafeText = Field(min_length=1, max_length=100)
     item: bool
 
 
@@ -41,7 +60,7 @@ class _Reply(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
 
     lines: tuple[ReadLine, ...] = Field(default=(), strict=False)
-    refused: str | None = Field(default=None, max_length=200)
+    refused: SafeText | None = Field(default=None, max_length=200)
 
 
 @dataclass(frozen=True)
@@ -88,9 +107,20 @@ def _check_type(content: bytes, suffix: str) -> None:
         raise DocumentRefused(f"its content does not match its {suffix} name")
 
 
-def protection_problem(folder: Path) -> str | None:
+def _can_open(path: Path) -> bool:
+    try:
+        _read_bytes(path)
+    except DocumentRefused:
+        return False
+    return True
+
+
+def protection_problem(folder: Path, files: Iterable[Path]) -> str | None:
     """Try to reach private things from a confined reader. Return None only if all are blocked."""
-    arguments = ["career_agent.ingest.probe", str(folder), str(Path.home())]
+    file = next(filter(_can_open, files), None)
+    if file is None:
+        return "there is no file that opens normally, so the protection cannot be tested"
+    arguments = ["career_agent.ingest.probe", str(file), str(folder), str(Path.home())]
     try:
         reached = json.loads(run_reader(arguments, b"", confined=True))
     except ReaderStopped as error:
@@ -99,8 +129,8 @@ def protection_problem(folder: Path) -> str | None:
         return "the check gave no clear answer"
     if reached == []:
         return None
-    names = reached if isinstance(reached, list) else ["unknown"]
-    return f"the reader could still reach: {', '.join(map(str, names))}"
+    names = ", ".join(map(str, reached)) if isinstance(reached, list) else "unknown"
+    return f"the reader could still reach: {clean(names)}"
 
 
 def _run_reader(content: bytes, suffix: str, *, confined: bool) -> _Reply:

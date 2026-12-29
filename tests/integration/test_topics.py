@@ -1,6 +1,7 @@
 """The general question groups and the check-ins."""
 
 import json
+from unittest import mock
 
 import pytest
 
@@ -71,7 +72,7 @@ def test_answers_are_reflected_and_saved_as_statements(owner, database):
 
 def test_back_skip_and_invalid_answers(owner, database):
     output = owner.run(run_topic, "pay", answers=["lots", "100k", "back", "120k", "skip"])
-    assert "one number" in output
+    assert "one whole number" in output
     answers = database.topic_answers()
     assert answers["pay_floor"] == "120000"
     assert answers["pay_target"] is None
@@ -165,3 +166,20 @@ def test_stopping_before_saving_an_achievement_asks_again(owner, database):
 def test_internal_employer_question_promises_only_what_is_built():
     (question,) = [q for q in ALL_QUESTIONS if q.key == "internal_employers"]
     assert "never applies" not in question.prompt
+
+
+def test_one_invalid_name_saves_nothing_and_asks_again(owner, database):
+    output = owner.run(run_topic, "boundaries", answers=["Audits", "!!!; Project Bluebird"])
+    assert "letter or number" in output
+    assert "project_names" not in database.topic_answers()
+    assert database.terms() == []
+    owner.run(run_topic, "boundaries", answers=["Project Bluebird"])
+    assert [row["term"] for row in database.terms()] == ["Project Bluebird"]
+
+
+def test_crash_while_protecting_names_does_not_count_as_answered(owner, database, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(database, "add_term", mock.Mock(side_effect=KeyboardInterrupt))
+        with pytest.raises(KeyboardInterrupt):
+            owner.run(run_topic, "boundaries", answers=["Audits", "Project Bluebird"])
+    assert "project_names" not in database.topic_answers()

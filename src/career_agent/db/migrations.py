@@ -154,7 +154,13 @@ _SECOND = "".join(
     )
 )
 
-MIGRATIONS: tuple[str, ...] = (_FIRST, _SECOND)
+# repeat_of: the suggestion whose decision was copied. outdated: a record it saved was edited later.
+_THIRD = """
+ALTER TABLE candidates ADD COLUMN repeat_of INTEGER REFERENCES candidates(id);
+ALTER TABLE candidates ADD COLUMN outdated INTEGER NOT NULL DEFAULT 0;
+"""
+
+MIGRATIONS: tuple[str, ...] = (_FIRST, _SECOND, _THIRD)
 
 
 class NewerDatabase(sqlite3.Error):

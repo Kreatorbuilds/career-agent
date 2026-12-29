@@ -6,11 +6,12 @@ from career_agent.ingest.compare import numbers_differ, same_words, similar
 from career_agent.interview.ask import (
     Read,
     Write,
-    ask,
     ask_choice,
     ask_yes_or_no,
+    choose_number,
     run_until_stopped,
 )
+from career_agent.interview.document_changes import edit_document
 from career_agent.interview.forms import FORMS, MEANING, RECORD_NAMES, Values, fill_form
 from career_agent.interview.questions import AGENT_PARTS
 from career_agent.interview.session import change_agent
@@ -42,23 +43,12 @@ def confirm_same(statement: str, saved: str, read: Read, write: Write) -> bool:
     return ask_choice(read, write, prompt, (SAME, DIFFERENT)) == SAME
 
 
-def _choose(records: list[str], read: Read, write: Write, prompt: str) -> int:
-    """Return the position chosen. Numbers are used, because two records can look alike."""
-    listed = "\n".join(f"{number}. {name}" for number, name in enumerate(records, 1))
-    numbers = tuple(str(number) for number in range(1, len(records) + 1))
-    while True:
-        text = ask(read, f"{prompt}\n{listed}")
-        if text in numbers:
-            return int(text) - 1
-        write("Please enter a number from the list.")
-
-
 def _choose_job(database: Database, read: Read, write: Write) -> int | None:
     roles = database.records("roles")
     if not roles:
         return None
     names = [describe("roles", role) for role in roles]
-    chosen = _choose([*names, NO_JOB], read, write, "Which job was this part of?")
+    chosen = choose_number([*names, NO_JOB], read, write, "Which job was this part of?")
     return int(roles[chosen]["id"]) if chosen < len(roles) else None
 
 
@@ -129,7 +119,9 @@ def _edit_record(database: Database, table: str, read: Read, write: Write) -> No
     if not records:
         write("Nothing is saved there yet.")
         return
-    record = records[_choose([describe(table, row) for row in records], read, write, "Which one?")]
+    record = records[
+        choose_number([describe(table, row) for row in records], read, write, "Which one?")
+    ]
     for row in database.evidence(table, record["id"]):
         if row["quote"]:
             write(f"From {row['document']}, {row['location']}: {row['quote']}")
@@ -141,7 +133,7 @@ def _edit_record(database: Database, table: str, read: Read, write: Write) -> No
 
 
 def run_edit(database: Database, read: Read, write: Write) -> None:
-    kinds = (*RECORD_NAMES, "AI agent", "interview answer")
+    kinds = (*RECORD_NAMES, "AI agent", "interview answer", "imported document")
 
     def conversation() -> None:
         write("Type stop when you are done.")
@@ -151,6 +143,8 @@ def run_edit(database: Database, read: Read, write: Write) -> None:
                 names = tuple(topic.name for topic in TOPICS if topic.questions)
                 name = ask_choice(read, write, "Which group of questions?", names)
                 review_topic(database, find_topic(name), read, write)
+            elif kind == "imported document":
+                edit_document(database, read, write)
             else:
                 _edit_record(database, RECORD_NAMES.get(kind, "agents"), read, write)
 

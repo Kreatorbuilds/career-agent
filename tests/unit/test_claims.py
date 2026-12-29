@@ -105,3 +105,60 @@ def test_hours_with_their_unit_are_supported(amount, quote):
 )
 def test_other_amounts_are_not_supported(amount, quote):
     assert not amount_supported("hours", amount, quote)
+
+
+@pytest.mark.parametrize(
+    ("statement", "quote"),
+    [
+        ("Saved 5%", "Saved <5%"),
+        ("Saved 5%", "Saved > 5%"),
+        ("Saved 5%", "Saved \u22645%"),
+        ("Saved 5%", "Saved ~5%"),
+        ("Margin 5%", "Margin (-5%)"),
+        ("Margin 5%", "Margin (5%)"),
+        ("Led 5 audits", "Led 5+ audits"),
+        ("10% growth", "5-10% growth"),
+        ("10% growth", "between 5 and 10% growth"),
+        ("Saved 3", "Saved 3 and a half million"),
+        ("Saved 3", "Saved 3 and change"),
+        ("Saved $3", "Saved $3 and fifty cents"),
+        ("Saved 3", "Saved 3 and"),
+        ("Saved three", "Saved three million"),
+        ("Half million saved", "3 and a half million saved"),
+    ],
+)
+def test_signs_ranges_and_continued_amounts_matter(statement, quote):
+    assert not supported_by(statement, quote)
+    assert supported_by(quote, quote)
+
+
+@pytest.mark.parametrize(
+    ("statement", "quote"),
+    [
+        ("Cut costs 5%", "Cut costs 5% and improved quality"),
+        ("Led a team of three", "Led a team of three and ran weekly reviews"),
+        ("Grew sales 5%", "Grew sales 5% while cutting a quarter of the cost"),
+    ],
+)
+def test_new_thought_after_a_number_is_still_supported(statement, quote):
+    assert supported_by(statement, quote)
+
+
+@pytest.mark.parametrize(
+    ("amount", "quote"),
+    [
+        (12, "AI Course, -12 hours"),
+        (12, "AI Course, <12 hours"),
+        (12, "AI Course, < 12 hours"),
+        (12, "AI Course, ~12 hours"),
+        (12, "AI Course, 12+ hours"),
+        (12, "AI Course. Hours: 12-14"),
+        (12, "AI Course. Hours: 12+"),
+        (2, "AI Course, 1/2 hours"),
+        (2, "AI Course, 1\u00bd hours"),
+        (2, "AI Course, 2 hours and a half"),
+        (12, "AI Course, 12 hours to 14 hours"),
+    ],
+)
+def test_signs_and_fractions_change_an_amount(amount, quote):
+    assert not amount_supported("hours", amount, quote)

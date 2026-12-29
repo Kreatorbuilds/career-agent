@@ -50,7 +50,7 @@ class AgentRecords(Connection):
         rows = self._rows("SELECT field FROM progress WHERE agent_id = ?", (agent_id,))
         return {row["field"] for row in rows}
 
-    def save_answer(self, agent_id: int, field: str, value: str | int | None) -> None:
+    def save_answer(self, agent_id: int, field: str, value: str | int | float | None) -> None:
         """Save an answer. None records that the owner skipped the question."""
         _require_known((field,))
         with self.saving() as connection:

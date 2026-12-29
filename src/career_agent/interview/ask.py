@@ -3,6 +3,7 @@
 import json
 import re
 from collections.abc import Callable
+from decimal import Decimal
 from typing import Protocol
 
 from career_agent.interview.questions import AnswerKind
@@ -11,6 +12,8 @@ Read = Callable[[str], str]
 Write = Callable[[str], None]
 YES, NO = ("yes", "y"), ("no", "n")
 _NUMBER = re.compile(r"[$\u20ac\u00a3]?\s*(\d+(?:\.\d+)?)\s*(k|m)?", re.IGNORECASE)
+_HOURS = re.compile(r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)?", re.IGNORECASE)
+_THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
 _SCALE = {"k": 1_000, "m": 1_000_000}
 
 
@@ -67,13 +70,26 @@ def _several(question: Question, text: str) -> str:
 
 
 def _number(text: str) -> int:
-    found = _NUMBER.fullmatch(text.replace(",", ""))
+    found = _NUMBER.fullmatch(_THOUSANDS.sub("", text))
+    number = Decimal(found[1]) * _SCALE.get((found[2] or "").lower(), 1) if found else None
+    if number is None or number % 1:
+        raise ValueError("Please enter one whole number, such as 6, 150000, or 150k.")
+    return int(number)
+
+
+def _hours(text: str) -> int | float:
+    found = _HOURS.fullmatch(_THOUSANDS.sub("", text))
     if not found:
-        raise ValueError("Please enter one number, such as 150000 or 150k.")
-    return round(float(found[1]) * _SCALE.get((found[2] or "").lower(), 1))
+        raise ValueError("Please enter one number, such as 12 or 1.5.")
+    return whole_or_part(found[1])
 
 
-def parse_answer(question: Question, text: str) -> str | int:
+def whole_or_part(number: str) -> int | float:
+    value = Decimal(number)
+    return float(value) if value % 1 else int(value)
+
+
+def parse_answer(question: Question, text: str) -> str | int | float:
     if not text:
         raise ValueError("Please enter an answer, or type skip.")
     match question.kind:
@@ -85,6 +101,8 @@ def parse_answer(question: Question, text: str) -> str | int:
             return _yes_or_no(text)
         case AnswerKind.NUMBER:
             return _number(text)
+        case AnswerKind.HOURS:
+            return _hours(text)
         case AnswerKind.LIST:
             items = [part.strip() for part in text.split(";") if part.strip()]
             if not items:
@@ -112,7 +130,7 @@ def full_prompt(question: Question) -> str:
     return question.prompt + "".join(hints)
 
 
-def shown(answer: str | int) -> str:
+def shown(answer: str | int | float) -> str:
     """Show a saved list as plain text."""
     if isinstance(answer, str) and answer.startswith("["):
         try:
@@ -137,6 +155,17 @@ def ask_choice(read: Read, write: Write, prompt: str, choices: tuple[str, ...]) 
             return pick(ask(read, f"{prompt}\n{options}"), choices)
         except ValueError as error:
             write(str(error))
+
+
+def choose_number(records: list[str], read: Read, write: Write, prompt: str) -> int:
+    """Return the position chosen. Numbers are used, because two records can look alike."""
+    listed = "\n".join(f"{number}. {name}" for number, name in enumerate(records, 1))
+    numbers = tuple(str(number) for number in range(1, len(records) + 1))
+    while True:
+        text = ask(read, f"{prompt}\n{listed}")
+        if text in numbers:
+            return int(text) - 1
+        write("Please enter a number from the list.")
 
 
 def run_until_stopped(conversation: Callable[[], None], write: Write) -> None:

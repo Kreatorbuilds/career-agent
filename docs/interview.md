@@ -23,7 +23,9 @@ Practice uses made-up documents, and nothing is saved:
 2. Save your documents in the volume's `documents` folder. Download them straight there. The first
    run creates the folder if it is missing.
 3. Before your first import, and after each macOS upgrade, check that the document reader is confined.
-   Every line should end in True:
+   Every line should end in True. If the system log line says "could not be checked", your Mac account
+   may not be allowed to read that log. Use an administrator account for this check. It writes one
+   harmless test message to the log, to prove that its search works:
 
 ```bash
 ~/dev/career-agent/scripts/check_document_reader
@@ -65,6 +67,10 @@ You import each document once. Job applications are never imported.
 - **Updated resume:** save it in the `documents` folder and run `career import`. It asks only about
   items that are new or different. The older file can stay.
 - **Mistake:** use `career edit`.
+- **Mistake about a document:** use `career edit`, then `imported document`. You can take back that you
+  checked it. If you chose the wrong type, forget the document and import it again. Your saved
+  records stay.
+- **After an edit:** if a later document has the original wording, the import asks you about it again.
 
 ## Question groups
 

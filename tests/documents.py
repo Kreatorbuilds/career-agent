@@ -1,11 +1,13 @@
 """Build small synthetic PDF and Word files in memory. None are stored in the repo."""
 
 import io
+import zipfile
+from collections.abc import Sequence
 
-import docx
 
+def word_file(*paragraphs: str, items: Sequence[str] = (), table: Sequence[str] = ()) -> bytes:
+    import docx  # here only, because scripts/check_document_reader must never load it
 
-def word_file(*paragraphs, items=(), table=()):
     document = docx.Document()
     for text in paragraphs:
         document.add_paragraph(text)
@@ -20,7 +22,7 @@ def word_file(*paragraphs, items=(), table=()):
     return output.getvalue()
 
 
-def pdf_file(*pages):
+def pdf_file(*pages: Sequence[str]) -> bytes:
     """Each page is a list of plain ASCII lines."""
     objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"",
                b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]  # fmt: skip
@@ -45,3 +47,27 @@ def pdf_file(*pages):
         b"xref\n0 %d\n0000000000 65535 f \n%strailer\n<< /Size %d /Root 1 0 R >>\n"
         b"startxref\n%d\n%%%%EOF\n" % (size, table, size, len(body))
     )
+
+
+_NAMESPACE = "http://schemas.openxmlformats.org"
+_WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+
+
+def simple_word_file(text: str) -> bytes:
+    """The smallest Word file that opens. Made without the Word package."""
+    parts = {
+        "[Content_Types].xml": f'<Types xmlns="{_NAMESPACE}/package/2006/content-types">'
+        '<Default Extension="rels" '
+        'ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        f'<Override PartName="/word/document.xml" ContentType="{_WORD_TYPE}"/></Types>',
+        "_rels/.rels": f'<Relationships xmlns="{_NAMESPACE}/package/2006/relationships">'
+        f'<Relationship Id="rId1" Type="{_NAMESPACE}/officeDocument/2006/relationships/'
+        'officeDocument" Target="word/document.xml"/></Relationships>',
+        "word/document.xml": f'<w:document xmlns:w="{_NAMESPACE}/wordprocessingml/2006/main">'
+        f"<w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>",
+    }
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        for name, content in parts.items():
+            archive.writestr(name, content)
+    return output.getvalue()

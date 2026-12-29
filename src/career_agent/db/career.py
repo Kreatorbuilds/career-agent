@@ -142,28 +142,26 @@ class CareerRecords(Connection):
         statement = f"INSERT INTO {table} ({names}) VALUES ({marks})"  # noqa: S608  # nosec B608
         with self.saving() as connection:
             record_id = int(connection.execute(statement, tuple(values.values())).lastrowid or 0)
-            self._attach(table, record_id, values, span_id, said)
+            self._attach(table, record_id, span_id, said)
         return record_id
 
     def add_evidence(self, table: str, record_id: int, span_id: int) -> None:
         """Attach another quote. It may raise the label from STATED to VERIFIED."""
-        record = self.record(table, record_id)
-        values = {field: record[field] for field in FIELDS[table]}
         with self.saving():
-            self._attach(table, record_id, values, span_id, None)
+            self._attach(table, record_id, span_id, None)
 
-    def _attach(
-        self, table: str, record_id: int, values: Values, span_id: int | None, said: str | None
-    ) -> None:
+    def _attach(self, table: str, record_id: int, span_id: int | None, said: str | None) -> None:
         if span_id is not None:
             self._link(table, record_id, "suggested", span_id=span_id)
+        if said:
+            self._add_words(table, record_id, said)
         self._relabel(table, record_id)
-        stated = self.record(table, record_id)["claim_label"] == STATED
-        if said or (stated and not self._has_words(table, record_id)):
-            self._add_words(table, record_id, said or in_words(values))
 
     def _relabel(self, table: str, record_id: int) -> None:
-        """Compare the record with each of its quotes again, and set the label to match."""
+        """Compare the record with each of its quotes again, and set the label to match.
+
+        A record that no document proves always keeps the owner's words as its evidence.
+        """
         record = self.record(table, record_id)
         values = {field: record[field] for field in FIELDS[table]}
         run = self._connection.execute
@@ -182,6 +180,8 @@ class CareerRecords(Connection):
             verified = verified or proven
         if verified:
             run(set_label, (VERIFIED, record_id))
+        elif not self._has_words(table, record_id):
+            self._add_words(table, record_id, in_words(values))
 
     def _has_words(self, table: str, record_id: int) -> bool:
         return any(row["statement"] for row in self.evidence(table, record_id))

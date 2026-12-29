@@ -118,3 +118,34 @@ def test_changing_an_agent_result_clears_its_old_proof(run, database):
 
 def test_nothing_to_edit_is_explained(run):
     assert "Nothing is saved" in run(run_edit, "skill")
+
+
+def test_mistaken_check_can_be_taken_back(run, database, quoted):
+    record_id = database.add_achievement("Cut late reviews by 30%", span_id=quoted)
+    assert database.achievement(record_id)["claim_label"] == "VERIFIED"
+    output = run(run_edit, "imported document", "1", "not checked")
+    assert "STATED" in output
+    assert database.documents()[0]["checked"] == 0
+    assert database.achievement(record_id)["claim_label"] == "STATED"
+    assert any(row["statement"] for row in database.evidence("achievements", record_id))
+    run(run_edit, "imported document", "1", "checked")
+    assert database.achievement(record_id)["claim_label"] == "VERIFIED"
+
+
+def test_document_with_the_wrong_type_can_be_forgotten(run, database, quoted):
+    record_id = database.add_achievement("Cut late reviews by 30%", span_id=quoted)
+    agent_id = database.add_agent("Helper")
+    database.link_agent_to_quote(agent_id, quoted)
+    run(run_edit, "imported document", "1", "forget", "no")
+    assert len(database.documents()) == 1
+    output = run(run_edit, "imported document", "1", "forget", "yes")
+    assert "import" in output
+    assert database.documents() == []
+    record = database.achievement(record_id)
+    assert (record["statement"], record["claim_label"]) == ("Cut late reviews by 30%", "STATED")
+    assert [row["quote"] for row in database.evidence("achievements", record_id)] == [None]
+    assert database.evidence("agents", agent_id) == []
+
+
+def test_no_documents_is_explained(run):
+    assert "Nothing is saved" in run(run_edit, "imported document")

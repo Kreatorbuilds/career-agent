@@ -28,7 +28,18 @@ be proof.
     if the confinement cannot be shown to work. Apple marks the tool as deprecated, but the
     replacement needs a signed Mac app. Review this choice at each macOS upgrade.
 
-Items 9 to 11 came from the outside review on 2026-12-28.
+12. The program outside the confinement treats the reader's reply as untrusted. It refuses a reply
+    with hidden characters, and refuses to import if macOS cannot report the reader's memory use.
+    Blocked attempts are kept out of the system log.
+13. Signs, comparisons, ranges, and words that continue a number count as part of it. "Saved <5%" does
+    not verify "Saved 5%". When this is unclear, the record stays STATED.
+14. Hours can have decimals. Every other number must be whole, and nothing is rounded.
+15. A decision is copied to a repeat only while the saved record is unchanged. Going back on a decision
+    also undoes its copies.
+16. `career edit` can change whether a document was checked, or forget it so that it can be imported
+    again. Forgetting keeps the saved records as STATED.
+
+Items 9 to 11 came from the first outside review on 2026-12-28, and items 12 to 16 from the second.
 
 ## Differences from the handoff
 
@@ -48,3 +59,4 @@ Items 9 to 11 came from the outside review on 2026-12-28.
 - One date beside a job or degree is not enough to verify its start date.
 - After "no" to "Did it go live later?", choosing back does not restore live. Use `career edit`.
 - The importer cannot tell whether a document is true.
+- Forgetting a document keeps the stage it gave an AI agent. Use `career edit` to change it.

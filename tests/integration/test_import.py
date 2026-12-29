@@ -288,3 +288,84 @@ def test_back_works_when_a_skill_is_listed_twice(owner, database, folder):
     write(folder, "a.md", "Skills\nSQL, sql, Python\nProjects\n- Led a team of 4\n")
     owner.run(KIND, OWNER, NO_EXTRA, ("Press Return", ""), ("Keep this?", ["yes", "back", "yes"]))
     assert [row["name"] for row in database.records("skills")] == ["SQL", "Python"]
+
+
+def test_edited_record_is_not_given_its_old_wording_again(owner, database, folder):
+    write(folder, "a.md", "- Led 12 audits\n")
+    owner.run(KIND, OWNER, NO_EXTRA, KEEP)
+    (record,) = database.achievements()
+    database.update_record("achievements", record["id"], {"statement": "Managed vendor reviews"})
+
+    write(folder, "b.md", "* Led 12 audits.\n")
+    owner.asked.clear()
+    owner.run(KIND, OWNER, NO_EXTRA, KEEP)
+    assert sum("Keep this?" in prompt for prompt in owner.asked) == 1
+    assert [row["statement"] for row in database.achievements()] == [
+        "Managed vendor reviews", "Led 12 audits.",
+    ]  # fmt: skip
+
+    write(folder, "c.md", "1. Led 12 audits\n")
+    owner.asked.clear()
+    owner.run(KIND, OWNER, NO_EXTRA)
+    assert not any("Keep this?" in prompt for prompt in owner.asked)
+
+
+def test_edit_without_a_change_does_not_ask_again(owner, database, folder):
+    write(folder, "a.md", "- Led 12 audits\n")
+    owner.run(KIND, OWNER, NO_EXTRA, KEEP)
+    (record,) = database.achievements()
+    database.update_record("achievements", record["id"], {"statement": "Led 12 audits"})
+    write(folder, "b.md", "* Led 12 audits.\n")
+    owner.asked.clear()
+    owner.run(KIND, OWNER, NO_EXTRA)
+    assert not any("Keep this?" in prompt for prompt in owner.asked)
+
+
+def test_back_reopens_copies_of_a_no(owner, database, folder):
+    write(folder, "a.md", "- Led 12 audits\n- led 12 audits.\n- Wrote a guide\n")
+    owner.run(KIND, OWNER, NO_EXTRA, ("Keep this?", ["no", "back", "yes", "no"]))
+    (record,) = database.achievements()
+    assert len([r for r in database.evidence("achievements", record["id"]) if r["quote"]]) == 2
+
+
+def test_back_reopens_copies_linked_to_an_older_record(owner, database, folder):
+    database.add_achievement("Led 12 audits", said="Led 12 audits")
+    write(folder, "a.md", "- Led 12 audits\n- led 12 audits.\n- Wrote a guide\n")
+    owner.run(KIND, OWNER, NO_EXTRA, ("Keep this?", ["yes", "back", "no", "no"]))
+    (record,) = database.achievements()
+    assert not any(row["quote"] for row in database.evidence("achievements", record["id"]))
+
+
+def test_back_undoes_everything_a_later_suggestion_saved(owner, database, folder):
+    write(folder, "a.md", "Skills\nSQL\nSQL, Python\nProjects\n- Led a team of 4\n")
+    keep = ("Keep this?", ["yes", "yes", "back", "back", "yes", "yes", "no"])
+    owner.run(KIND, OWNER, NO_EXTRA, ("Press Return", ""), keep)
+    assert [row["name"] for row in database.records("skills")] == ["SQL", "Python"]
+    assert database.waiting() == []
+
+
+def test_same_course_in_two_documents_is_saved_once(owner, database, folder):
+    write(folder, "a.md", "Courses\nAI Course, Example Org, 1.5 hours\n")
+    write(folder, "b.md", "Courses\nAI Course | Example Org | 1.5 hours\n")
+    owner.run(KIND, OWNER, NO_EXTRA, KEEP, DEFAULTS, ("", "skip"))
+    (record,) = database.records("learning")
+    assert (record["hours"], record["claim_label"]) == (1.5, "VERIFIED")
+
+
+def test_forgotten_document_can_be_imported_again_without_copies(owner, database, folder):
+    shutil.copy(SAMPLES / "resume.md", folder)
+    owner.run(*ALL)
+    tables = ("roles", "achievements", "skills", "education", "certifications",
+              "trainings_delivered", "learning")  # fmt: skip
+    before = {table: database.records(table) for table in tables}
+    database.forget_document(database.documents()[0]["id"])
+    assert database.waiting() == []
+    labels = {row["claim_label"] for table in tables for row in database.records(table)}
+    assert labels == {"STATED"}
+
+    owner.run(*ALL)
+    for table, records in before.items():
+        after = database.records(table)
+        assert [(row["id"], row["claim_label"]) for row in after] == [
+            (row["id"], row["claim_label"]) for row in records
+        ]

@@ -34,7 +34,8 @@ class AnswerKind(Enum):
     SEVERAL = "several"
     YES_NO = "yes_no"
     DATE = "date"
-    NUMBER = "number"
+    NUMBER = "number"  # a whole number
+    HOURS = "hours"
     LIST = "list"
 
 

@@ -25,7 +25,7 @@ from career_agent.interview.ask import (
     run_until_stopped,
 )
 from career_agent.interview.changes import confirm_same
-from career_agent.interview.forms import MEANING, fill_form
+from career_agent.interview.forms import MEANING, Values, fill_form
 from career_agent.safety.claims import stage_in
 
 HELP = "For each suggestion, answer yes, no, or edit. Type back to redo the last one, or stop."
@@ -49,7 +49,7 @@ class Importer:
         if not files:
             self.write(f"No documents found in {folder}.")
             return
-        if self.confined and (problem := protection_problem(folder)):
+        if self.confined and (problem := protection_problem(folder, files)):
             self.write(
                 f"No files were read, because the document reader is not protected: {problem}.\n"
                 "Run scripts/check_document_reader to see more."
@@ -125,6 +125,8 @@ class Importer:
                 if reviewed:
                     undone = undone | {reviewed[-1]}
                     self.database.reopen_candidate(reviewed.pop())
+                    reopened = {row["id"] for row in self.database.waiting()}
+                    reviewed = [item for item in reviewed if item not in reopened]
                 else:
                     self.write("This is the first suggestion in this session.")
                 continue
@@ -157,12 +159,16 @@ class Importer:
         if table == "roles" and (known := self._known_role(values)):
             self.database.add_evidence("roles", known, candidate["span_id"])
             return [("roles", known, False)]
+        for row in self.database.records(table):
+            if all(row[name] == value for name, value in values.items()):
+                self.database.add_evidence(table, row["id"], candidate["span_id"])
+                return [(table, row["id"], False)]
         return [(table, self._add(table, values, candidate), True)]
 
-    def _add(self, table: str, values: dict[str, str | int | None], candidate: Record) -> int:
+    def _add(self, table: str, values: Values, candidate: Record) -> int:
         return self.database.add_record(table, values, span_id=candidate["span_id"])
 
-    def _known_role(self, values: dict[str, str | int | None]) -> int | None:
+    def _known_role(self, values: Values) -> int | None:
         for role in self.database.records("roles"):
             if any(
                 str(role[name]).casefold() != str(values[name]).casefold()
