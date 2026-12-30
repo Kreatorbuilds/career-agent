@@ -81,16 +81,19 @@ def _receive(
 def run_reader(arguments: list[str], content: bytes, *, confined: bool) -> bytes:
     """Give the content to a module of this program, and return its reply."""
     command = [sys.executable, "-I", "-m", *arguments]
-    if confined and _memory_in_use(os.getpid()) is None and confinement.TOOL.is_file():
-        raise ReaderStopped(_NOT_MEASURED)
+    if confined:
+        try:
+            command = confinement.confined(command)
+        except confinement.ConfinementUnavailable as error:
+            raise ReaderStopped(f"its protection is not available: {error}") from None
+        if _memory_in_use(os.getpid()) is None:
+            raise ReaderStopped(_NOT_MEASURED)
     try:
         process = subprocess.Popen(  # noqa: S603
-            confinement.confined(command) if confined else command,
+            command,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             env={}, cwd="/",
         )  # fmt: skip
-    except confinement.ConfinementUnavailable as error:
-        raise ReaderStopped(f"its protection is not available: {error}") from None
     except OSError:
         raise ReaderStopped(_FAILED) from None
     with process, ThreadPoolExecutor(max_workers=2) as pool:

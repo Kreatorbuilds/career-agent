@@ -168,8 +168,9 @@ def test_reader_that_fails_is_reported():
 
 
 @pytest.fixture
-def pretend_confined(monkeypatch):
-    """Run the rest of the confined path in places where nothing can be confined."""
+def pretend_confined(monkeypatch, tmp_path):
+    """Run the rest of the confined path where nothing can be confined, as on Linux."""
+    monkeypatch.setattr(confinement, "TOOL", tmp_path / "missing")
     monkeypatch.setattr(confinement, "confined", lambda command: command)
 
 
