@@ -1,0 +1,9 @@
+#!/bin/sh
+# Run this yourself in Terminal, not through Claude. Add --practice to try it with nothing saved.
+# Commands: import, add, edit, interview, check-in, status
+cd "$(dirname "$0")/.." || exit 1
+if [ ! -x .venv/bin/python ]; then
+  echo "Run 'make setup' first, with the private volume ejected." >&2
+  exit 1
+fi
+PYTHONPATH=src exec .venv/bin/python -m career_agent.cli "$@"

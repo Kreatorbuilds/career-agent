@@ -16,7 +16,7 @@ owner approval. The owner approved this revision on 2026-12-22.
 | 0.7 | GitHub Actions checks | Done. All four checks pass on the Phase 0 pull request |
 | 0.8 | Outside review script | Done. Two reviewers finished on 2026-12-27 |
 | 0.9 | Project documents and threat model | Done |
-| 0.10 | Full checks, outside review, and owner approval | Findings answered in `decisions/0005`. Waiting for owner approval |
+| 0.10 | Full checks, outside review, and owner approval | Done. Findings answered in `decisions/0005`. Owner approved on 2026-12-27 |
 
 The build guard, sandbox proof, and the band, shortlist, internal role, and weekly cap rules were
 built earlier.
@@ -34,14 +34,26 @@ New risks: third-party packages, GitHub Actions secrets, and code sent to outsid
 | Confirm secret scanning and push protection are on | 0.7 on GitHub | Done |
 | Turn on Dependabot alerts and the dependency graph | 0.7 on GitHub | Done |
 | Turn on private vulnerability reporting | 0.7 on GitHub | To do |
-| Set up OpenRouter with zero data retention and a $35 monthly limit, then add the key as a GitHub secret | 0.10 | Key works. Owner to confirm the retention setting and limit |
+| Set up OpenRouter with zero data retention and a $35 monthly limit, then add the key as a GitHub secret | 0.10 | Done. Owner confirmed the retention settings, with no safety retention exceptions, and the limit on 2026-12-28 |
 
 ## Phase 1: career database and interview
 
-- Full data model with migrations. The `agents` table and evidence checks exist already.
-- Import of PDF and DOCX files with exact quotes, claim labels, confidential terms, and trainings.
-- The remaining six interview question groups, and the weekly and quarterly check-ins.
-- Confirm that the volume is encrypted before any real data is saved.
+The owner approved this plan on 2026-12-27. Choices made are in `decisions/0006`.
+
+| Step | Work | Status |
+|---|---|---|
+| 1.1 | Career database with evidence, dates, and upgrades that make a backup first | Built |
+| 1.2 | Refuse a volume that is not confirmed as encrypted | Built. Owner confirmed it against real test images on 2026-12-27 |
+| 1.3 | Import PDF, DOCX, TXT, and MD files with exact quotes and locations | Built |
+| 1.4 | Owner reviews each suggestion. Repeats are grouped and differences are flagged | Built |
+| 1.5 | Find every place a confidential name appears | Built |
+| 1.6 | The other six interview question groups | Built |
+| 1.7 | Weekly, monthly, and quarterly check-ins | Built |
+| 1.8 | Confine the document reader, so that it cannot reach private files or the internet | Built. Owner confirmed it with `scripts/check_document_reader` on 2026-12-28, again on 2026-12-29 after the second review, and again on 2027-01-02 after the memory check fix |
+| 1.9 | `career` command with add and edit, guides, full checks, outside review, and owner approval | Done. Two outside reviews on 2026-12-28, with 11 and 12 fixes. Owner approved on 2027-01-02, without a third review of the later fixes |
+
+### Before real data
+The owner turns on FileVault, creates the encrypted volume, and downloads documents straight onto it.
 
 ## Phase 2: jobs, matching, and drafts
 
@@ -51,6 +63,8 @@ From the Phase 0 review:
 - Save the weekly cap in the database, and work out the week in code from the owner's time zone.
 - Check each employer against the private internal list when a role is queued and again before
   submission. Stop if the list is empty.
+- Fill that list from the interview answer about internal employers, and test it from the answer to the
+  refusal. The Phase 1 outside review raised this.
 - Before the first external action, make kill switch changes safe when two happen at once, and keep
   a copy of the newest audit log hash and row count outside the database.
 
@@ -79,7 +93,7 @@ earlier phase. Keep them on this list until each one is done.
 | Test | Phase | Status |
 |---|---|---|
 | An agent result with no evidence is blocked | 1 | Done |
-| A pilot agent is never stored as live | 1 | Done for typed answers. Repeat for imported documents |
+| A pilot agent is never stored as live | 1 | Done for typed answers and imported documents |
 | A pilot agent never appears as live on a resume | 2 | To do |
 | An employer agent never exposes its internal name | 2 | To do |
 | The resume section shows no more than 5 agents | 2 | To do |

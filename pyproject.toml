@@ -5,7 +5,12 @@ description = "A local-first personal career agent"
 readme = "README.md"
 license = "MIT"
 requires-python = "==3.12.*"
-dependencies = []
+dependencies = [
+    "pydantic>=2.14.4",
+    "pypdf>=7.4.2",
+    "python-docx>=1.2.0",
+    "typer>=0.30.1",
+]
 
 [dependency-groups]
 dev = ["bandit", "mypy", "pip-audit", "pre-commit", "pytest", "pytest-cov", "ruff"]

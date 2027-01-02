@@ -1,10 +1,19 @@
 # career-agent
 
 A personal career agent that keeps your data on your own computer. It is under construction: the
-safety foundation and the AI agent interview work today. Job search, matching, and drafting are
-planned.
+safety foundation, career database, document import, and interview work today. Job search, matching,
+and drafting are planned.
 
 Personal data never belongs in this repo. All examples use an invented person, Alex Example.
+
+## Try it
+After setup, this uses made-up documents and saves nothing:
+
+```bash
+scripts/career import --practice
+```
+
+See `docs/interview.md` for the other commands.
 
 ## Set up for development
 You need macOS or Linux, `uv`, and `gitleaks`.

@@ -1,34 +1,91 @@
-# Career interview: AI agents
+# Career records: import, interview, and check-ins
 
-The `agents` table and this interview are built. Phase 2 builds the resume section and
-matching. The other six question groups in `handoff.md` are part of
-Phase 1 and are not built yet.
-
-## How to run it
-
-Run the interview yourself in the Terminal app, not through Claude, so your answers stay on the
-encrypted volume. The program refuses real answers inside Claude Code. If it asks you to run
+Run these commands yourself in the Terminal app, not through Claude, so your records stay on the
+encrypted volume. The program refuses real records inside Claude Code. If it asks you to run
 `make setup`, eject the volume first.
 
-1. Try it first with made-up answers. Nothing is saved:
+## Try it first
 
-   ```bash
-   ~/dev/career-agent/scripts/interview --practice
-   ```
+Practice uses made-up documents, and nothing is saved:
 
-2. For real answers, close any Claude Code session for this repo and open the encrypted volume.
-   Then run:
+```bash
+~/dev/career-agent/scripts/career import --practice
+```
 
-   ```bash
-   ~/dev/career-agent/scripts/interview
-   ```
+```bash
+~/dev/career-agent/scripts/career interview --practice
+```
 
-3. Close the Terminal window afterward, because it still shows your answers. Eject the volume.
+## Use it for real
 
-It asks one question at a time and saves each answer. Type `skip` to leave a gap, `back` to redo the
-last answer, or `stop` to finish later. For the monthly check-in, add `--check-in`.
+1. Close any Claude Code session for this repo, then open the encrypted volume. See
+   `volume-setup.md`.
+2. Save your documents in the volume's `documents` folder. Download them straight there. The first
+   run creates the folder if it is missing.
+3. Before your first import, and after each macOS upgrade, check that the document reader is confined.
+   Every line should end in True. If the system log line says "could not be checked", your Mac account
+   may not be allowed to read that log. Use an administrator account for this check. It writes one
+   harmless test message to the log, to prove that its search works:
 
-## Questions
+```bash
+~/dev/career-agent/scripts/check_document_reader
+```
+
+4. Run any of these:
+
+| Command | What it does |
+|---|---|
+| `scripts/career import` | Reads new documents and asks you to review each suggestion |
+| `scripts/career interview` | Asks the seven groups of questions |
+| `scripts/career interview --topic pay` | Asks one group only |
+| `scripts/career check-in weekly` | Asks what is new. Also `monthly` and `quarterly` |
+| `scripts/career add` | Adds one thing at any time, such as a project, skill, or training |
+| `scripts/career edit` | Corrects or removes something you saved |
+| `scripts/career status` | Counts your records and shows where confidential names appear |
+
+5. Close the Terminal window afterward, because it still shows your answers. Eject the volume.
+
+Each answer is saved at once. Type `skip` to leave a gap, `back` to redo the last one, or `stop` to
+finish later.
+
+## Reviewing documents
+
+For each file, say what it is and whether you have checked that everything in it is true. It does not
+matter if AI helped write it. If you answer `not yet`, the next import asks again. For each suggestion,
+answer `yes`, `no`, or `edit`.
+
+| Label | Meaning |
+|---|---|
+| VERIFIED | A document you checked says the same thing, with the same numbers |
+| STATED | Your own words, or wording that goes beyond the document |
+
+## Keeping it up to date
+
+You import each document once. Job applications are never imported.
+
+- **New project or result:** use `career add`, or answer the next check-in.
+- **Updated resume:** save it in the `documents` folder and run `career import`. It asks only about
+  items that are new or different. The older file can stay.
+- **Mistake:** use `career edit`.
+- **Mistake about a document:** use `career edit`, then `imported document`. You can take back that you
+  checked it. If you chose the wrong type, forget the document and import it again. Your saved
+  records stay.
+- **After an edit:** if a later document has the original wording, the import asks you about it again.
+
+## Question groups
+
+1. **Direction** (`direction`)
+2. **Pay and logistics** (`pay`)
+3. **Undervalued strengths** (`strengths`)
+4. **Leadership and voice** (`leadership`)
+5. **AI agents** (`agents`), described below
+6. **Deal breakers** (`deal-breakers`)
+7. **Boundaries** (`boundaries`). Project, system, and client names given here join the confidential
+   names list
+
+The questions are in `src/career_agent/interview/topics.py`.
+
+## AI agent questions
 
 1. Which AI agents have you built, deployed, or managed at work, for clients, or for your own
    businesses? Include small ones and ones that were retired.

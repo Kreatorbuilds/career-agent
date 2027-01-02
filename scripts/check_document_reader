@@ -1,0 +1,7 @@
+#!/bin/sh
+# Check that the document reader is confined. Run this in Terminal, not through Claude.
+# It uses made-up files in a temporary folder, then removes them. It never touches the private volume.
+cd "$(dirname "$0")/.." || exit 1
+work=$(mktemp -d "${TMPDIR:-/tmp}/career-check.XXXXXX") || exit 1
+trap 'rm -f "$work/a.pdf" "$work/a.docx" "$work/a.txt"; rmdir "$work"' EXIT
+PYTHONPATH=src:. .venv/bin/python -m scripts.reader_check "$work"
