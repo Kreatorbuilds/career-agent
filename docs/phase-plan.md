@@ -49,8 +49,8 @@ The owner approved this plan on 2026-12-27. Choices made are in `decisions/0006`
 | 1.5 | Find every place a confidential name appears | Built |
 | 1.6 | The other six interview question groups | Built |
 | 1.7 | Weekly, monthly, and quarterly check-ins | Built |
-| 1.8 | Confine the document reader, so that it cannot reach private files or the internet | Built. Owner confirmed it with `scripts/check_document_reader` on 2026-12-28, and again on 2026-12-29 after the second review |
-| 1.9 | `career` command with add and edit, guides, full checks, outside review, and owner approval | Two outside reviews done on 2026-12-28, with 11 and 12 fixes. Approval to do |
+| 1.8 | Confine the document reader, so that it cannot reach private files or the internet | Built. Owner confirmed it with `scripts/check_document_reader` on 2026-12-28, again on 2026-12-29 after the second review, and again on 2027-01-02 after the memory check fix |
+| 1.9 | `career` command with add and edit, guides, full checks, outside review, and owner approval | Done. Two outside reviews on 2026-12-28, with 11 and 12 fixes. Owner approved on 2027-01-02, without a third review of the later fixes |
 
 ### Before real data
 The owner turns on FileVault, creates the encrypted volume, and downloads documents straight onto it.
